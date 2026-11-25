@@ -11,7 +11,7 @@ export {AccountStore} from './account-store.js';
 // КОМУНАЛКА Worker — синхронізація, сесії, нагадування та адміністрування
 // ============================================================
 
-const WORKER_VERSION='5.17.0';
+const WORKER_VERSION='5.20.0';
 const CORS = {
   'Cache-Control':'no-store',
   'X-Content-Type-Options':'nosniff',
@@ -647,8 +647,8 @@ async function doAiChat(body, env, login) {
     .map(m => ({ role: ['system','user','assistant'].includes(m.role) ? m.role : 'user', content: String(m.content).slice(0, 4000) }));
   if (!safe.length) return err('NO_VALID_MESSAGES', 400);
   const tk = Math.min(Math.max(1, Math.floor(Number(max_tokens)||800)), 1200);
-  const tp = Math.max(0, Math.min(Number(temperature)||0.4, 1));
-  const attempts = [];
+  const requestedTemperature = Number(temperature);
+  const tp = Number.isFinite(requestedTemperature) ? Math.max(0, Math.min(requestedTemperature, 1)) : 0.4;
   const callProvider = async (name, url, key, payload) => {
     if (!key) return null;
     try {
@@ -656,15 +656,26 @@ async function doAiChat(body, env, login) {
         method: 'POST',
         headers: { 'Content-Type':'application/json', Authorization:`Bearer ${key}` },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(12000),
       });
-      if (response.ok) return { ...await response.json(), success:true, ...(name === 'gemini' ? {_fallback:'gemini'} : {}) };
-      await response.body?.cancel();
-      attempts.push(`${name}:${response.status}`);
-      console.error(`${name} provider returned ${response.status}`);
-    } catch (error) {
-      attempts.push(`${name}:network`);
-      console.error(`${name} provider network failure`);
+      if (!response.ok) {
+        await response.body?.cancel();
+        console.warn('AI provider HTTP failure',name,payload.model,response.status);
+        return {tryAlias: response.status===404};
+      }
+      const result=await response.json();
+      const choice=result?.choices?.[0];
+      const content=choice?.message?.content;
+      if(typeof content!=='string'||!content.trim()){
+        console.warn('AI provider returned no answer',name,payload.model);
+        return {tryAlias:true};
+      }
+      return {
+        reply:{success:true,choices:[{message:{role:'assistant',content:content.trim()},finish_reason:choice.finish_reason}],
+          ...(name==='gemini'?{_fallback:'gemini'}:{})},
+      };
+    } catch {
+      console.warn('AI provider request failed',name,payload.model);
     }
     return null;
   };
@@ -675,20 +686,21 @@ async function doAiChat(body, env, login) {
     'groq',
     'https://api.groq.com/openai/v1/chat/completions',
     env.GROQ_API_KEY,
-    { model:'openai/gpt-oss-20b', messages:safe, max_completion_tokens:tk, temperature:tp },
+    { model:'openai/gpt-oss-20b', messages:safe, max_completion_tokens:tk+768, temperature:tp, reasoning_effort:'low', include_reasoning:false },
   );
-  if (groq) return ok(groq);
+  if (groq?.reply) return ok(groq.reply);
 
-  // Gemini's OpenAI-compatible endpoint may expose different model aliases
-  // per project, so retry the stable 2.5 alias if the newest alias is absent.
-  for (const model of ['gemini-3.8-flash', 'gemini-2.5-flash']) {
+  // Switch model when an alias is unavailable or returns an empty answer.
+  // An authentication or transport failure applies to the provider itself.
+  for (const model of ['gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
     const gemini = await callProvider(
       'gemini',
       'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
       env.GEMINI_API_KEY,
-      { model, messages:safe, max_tokens:tk, temperature:tp },
+      { model, messages:safe, max_tokens:tk, temperature:tp, reasoning_effort:'low' },
     );
-    if (gemini) return ok(gemini);
+    if (gemini?.reply) return ok(gemini.reply);
+    if (!gemini?.tryAlias) break;
   }
   return err(env.GROQ_API_KEY || env.GEMINI_API_KEY ? 'AI_PROVIDERS_FAILED' : 'AI_NOT_CONFIGURED', 502);
 }

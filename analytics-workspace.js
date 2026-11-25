@@ -1,0 +1,300 @@
+'use strict';
+
+(function(){
+const money=cents=>cents===null?'—':fmt.format(cents/100)+' ₴';
+const signed=cents=>cents===null?'—':(cents>0?'+':'')+money(cents);
+const nameMonth=month=>providerPeriodLabel(month);
+const periodEntries=()=>[...records].filter(record=>/^\d{4}-(0[1-9]|1[0-2])$/.test(record.month))
+  .sort((a,b)=>b.month.localeCompare(a.month));
+let viewOwner='', selectedId='', baseId='', chartId='';
+let monthEntries=[];
+let chartState;
+const ownerKey=()=>JSON.stringify([sessionLogin,currentAddressId]);
+const entry=id=>monthEntries.find(record=>String(record.id)===id);
+
+function periodLabel(record){
+  const duplicates=monthEntries.filter(item=>item.month===record.month);
+  return nameMonth(record.month)+(duplicates.length>1?' · запис '+(duplicates.indexOf(record)+1):'');
+}
+function fillPeriodOptions(control,entries,value){
+  control.replaceChildren(...entries.map(record=>new Option(periodLabel(record),String(record.id))));
+  control.value=value;
+  control.disabled=entries.length<1;
+}
+function selection(){
+  return {current:entry(selectedId),previous:entry(baseId)};
+}
+function billFactors(row){
+  const notes=[];
+  if(row.usageFrom!=null&&row.usageTo!=null&&Math.abs(row.usageFrom-row.usageTo)>0.000001){
+    const format=new Intl.NumberFormat('uk-UA',{maximumFractionDigits:3});
+    notes.push('Споживання: '+format.format(row.usageFrom)+' → '+format.format(row.usageTo)+' '+row.unit);
+  }
+  if(row.tariffChanged)notes.push('Тариф змінився');
+  if(row.modeChanged)notes.push('Змінився режим оплати світла');
+  return notes;
+}
+function renderComparison(){
+  const target=$('billComparisonResult');
+  const {current,previous}=selection();
+  const bill=KomunalkaInsights.billComparison(previous,current);
+  $('billExplainAI').hidden=isGuest||!bill;
+  if(!bill){
+    target.textContent=monthEntries.length<2?'Додайте записи за два місяці, щоб побачити різницю.':'Виберіть два різні місяці зі збереженими сумами.';
+    return;
+  }
+  const status=bill.delta===0?'Сума без змін':bill.delta>0?'Нараховано більше':'Нараховано менше';
+  const rows=bill.rows.map(row=>{
+    const notes=billFactors(row);
+    const items=row.items?.map(item=>`<li>${escapeHtml(item.name)} · ${item.from===0?'нове нарахування · ':item.to===0?'нарахування зникло · ':''}${signed(item.to-item.from)}</li>`).join('')||'';
+    return `<article class="bill-line"><div><h4>${escapeHtml(row.label)}</h4><p>${money(row.from)} → ${money(row.to)}</p></div><strong>${signed(row.delta)}</strong>
+      ${notes.length?`<p class="bill-factors">${notes.map(escapeHtml).join(' · ')}</p>`:''}${items?`<ul class="bill-factors">${items}</ul>`:''}</article>`;
+  });
+  target.innerHTML=`<div class="bill-total"><div><strong>${status}</strong><p>${money(bill.before)} → ${money(bill.after)}</p></div><strong>${signed(bill.delta)}</strong></div>
+    <div class="bill-lines">${rows.join('')}${bill.residual?`<article class="bill-line"><div><h4>Різниця без розбивки</h4><p>У старих записах деталізація може бути неповною.</p></div><strong>${signed(bill.residual)}</strong></article>`:''}</div>`;
+}
+function renderPeriods(){
+  const current=entry(selectedId)||monthEntries[0];
+  selectedId=current?String(current.id):'';
+  const alternatives=monthEntries.filter(record=>record.month!==current?.month);
+  if(!alternatives.some(record=>String(record.id)===baseId)){
+    const baseline=alternatives.find(record=>record.month<current.month)||alternatives[0];
+    baseId=baseline?String(baseline.id):'';
+  }
+  fillPeriodOptions($('billSelectedPeriod'),monthEntries,selectedId);
+  fillPeriodOptions($('billBasePeriod'),alternatives,baseId);
+  renderComparison();
+}
+function applyChartSelection(record){
+  chartId=record?String(record.id):'';
+  $('analyticsMonthDetail').hidden=!record;
+  if(record)$('analyticsMonthTotal').textContent=periodLabel(record)+' · '+fmt.format(record.total)+' ₴';
+  for(const button of $('analyticsPlotButtons').children)button.setAttribute('aria-pressed',String(button.dataset.recordId===chartId));
+  if(chartState)renderAnalyticsChart(...chartState);
+}
+function renderMonthChart(state){
+  chartState=state;
+  const plotted=monthEntries.slice(0,12).reverse();
+  const buttons=$('analyticsPlotButtons');
+  buttons.replaceChildren(...plotted.map(record=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.recordId=String(record.id);
+    button.setAttribute('aria-label',periodLabel(record)+' · '+fmt.format(record.total)+' ₴');
+    button.addEventListener('click',()=>{
+      selectedId=String(record.id);baseId='';
+      renderPeriods();
+      applyChartSelection(record);
+    });
+    return button;
+  }));
+  $('analyticsPlot').style.minWidth=plotted.length?String(60+plotted.length*44)+'px':'';
+  const selected=plotted.find(record=>String(record.id)===chartId)||plotted.at(-1);
+  applyChartSelection(selected);
+  if($('analyticsChartCanvas').clientWidth > $('analyticsPlot').parentElement.clientWidth&&selected===plotted.at(-1)){
+    const scroll=$('analyticsPlot').parentElement;
+    scroll.scrollLeft=scroll.scrollWidth;
+  }
+}
+$('billSelectedPeriod').addEventListener('change',event=>{
+  selectedId=event.currentTarget.value;baseId='';renderPeriods();
+  const record=entry(selectedId);
+  if([...$('analyticsPlotButtons').children].some(button=>button.dataset.recordId===selectedId))applyChartSelection(record);
+});
+$('billBasePeriod').addEventListener('change',event=>{baseId=event.currentTarget.value;renderComparison();});
+$('analyticsOpenHistory').addEventListener('click',()=>{
+  const record=entry(chartId);
+  if(!record||ownerKey()!==viewOwner||!saveDraft())return;
+  $('searchRecords').value=record.month;
+  switchTab('tabHistory',2);
+  document.querySelector('#filterButtons [data-filter="all"]')?.click();
+  const trigger=[...$('recordsList').querySelectorAll('[data-toggle-details]')].find(button=>button.dataset.toggleDetails===chartId);
+  if(trigger){
+    if(trigger.getAttribute('aria-expanded')==='false')trigger.click();
+    requestAnimationFrame(()=>{trigger.scrollIntoView?.({block:'nearest',behavior:'instant'});trigger.focus({preventScroll:true});});
+  }
+});
+$('billExplainAI').addEventListener('click',async event=>{
+  const button=event.currentTarget;
+  if(isGuest||ownerKey()!==viewOwner)return;
+  const {current,previous}=selection(),bill=KomunalkaInsights.billComparison(previous,current);
+  if(!bill||window.komunalkaAI?.isLoading)return;
+  const owner=viewOwner,chosen=selectedId,baseline=baseId;
+  button.disabled=true;
+  try{
+    const accepted=await showAppConfirm('AI-провайдер отримає тільки місяці, розраховані суми й узагальнені зміни за послугами. Адреса, примітки та історія чату не передаються.',{title:'Пояснити рахунок в AI?',confirmLabel:'Надіслати розбивку'});
+    if(!accepted||owner!==ownerKey()||chosen!==selectedId||baseline!==baseId
+        ||!$('tabAnalytics').classList.contains('tab-active')
+        ||!records.includes(current)||!records.includes(previous))return;
+    await loadOptionalModule('ai');
+    if(owner!==ownerKey()||chosen!==selectedId||baseline!==baseId
+        ||!$('tabAnalytics').classList.contains('tab-active')
+        ||!records.includes(current)||!records.includes(previous))return;
+    window.initAI();
+    window.komunalkaAI.open();
+    const context={
+      month:current.month,previousMonth:previous.month,currency:'UAH',
+      previousTotal:bill.before/100, currentTotal:bill.after/100, delta:bill.delta/100,
+      services:bill.rows.map(row=>({service:row.label,previous:row.from===null?null:row.from/100,current:row.to===null?null:row.to/100,factors:billFactors(row)})),
+      unexplainedDifference:bill.residual/100,
+    };
+    void window.komunalkaAI.sendMessage('Поясни рахунок за '+nameMonth(current.month),{billContext:JSON.stringify(context)});
+  }catch{showToast('Не вдалося відкрити AI. Спробуйте ще раз.','⚠️');}
+  finally{button.disabled=false;}
+});
+window.addEventListener('resize',()=>{
+  if(chartState&&$('tabAnalytics').classList.contains('tab-active'))renderAnalyticsChart(...chartState);
+});
+
+function renderAnalytics() {
+  const owner=ownerKey();
+  if(owner!==viewOwner){viewOwner=owner;selectedId=baseId=chartId='';}
+  monthEntries=periodEntries();
+  renderPeriods();
+  const sf = new SmartForecast(records);
+  const now = new Date();
+  const nextDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const nextMonth = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2,'0')}`;
+  const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2,'0')}`;
+
+  const prediction = sf.predict(nextMonth);
+  $('forecastPeriod').textContent = nextDate.toLocaleDateString('uk-UA',{month:'long',year:'numeric'});
+  $('forecastValue').hidden = !prediction;
+  $('forecastValue').textContent = prediction ? `≈ ${Math.round(prediction.predicted).toLocaleString('uk-UA')} ₴` : '';
+  $('forecastConfidence').textContent = prediction
+    ? `Оцінка за ${prediction.sampleMonths} міс. історії`
+    : 'Для прогнозу потрібно щонайменше 3 місяці з одним записом за кожен місяць.';
+  $('forecastCard').querySelector('details').hidden = !prediction;
+
+  // YoY порівняння
+  const yoy = sf.compareYearOverYear(curMonth);
+  if (yoy && $('yoyCard')) {
+    $('yoyCard')?.classList.remove('hidden');
+    const icon = yoy.change < 0 ? '📉' : '📈';
+    const color = yoy.change < 0 ? 'text-green-500' : yoy.change > 5 ? 'text-red-500' : 'text-slate-500';
+    if ($('yoyContent')) $('yoyContent').innerHTML = `
+      <div class="flex justify-between items-center">
+        <span class="text-xs font-bold text-slate-500">${icon} ${new Date(curMonth+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'})}</span>
+        <span class="text-lg font-black">${fmt.format(yoy.current)} ₴</span>
+      </div>
+      <div class="flex justify-between items-center mt-2">
+        <span class="text-xs font-bold text-slate-500">vs ${new Date((parseInt(curMonth.split('-')[0])-1)+'-'+curMonth.split('-')[1]+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'})}</span>
+        <span class="text-lg font-black ${color}">${yoy.change > 0 ? '+' : ''}${yoy.change}%</span>
+      </div>
+    `;
+  } else {
+    $('yoyCard')?.classList.add('hidden');
+  }
+
+  // Аномалії
+  const anomalies = sf.detectAnomalies();
+  if (anomalies.length > 0 && $('anomaliesCard')) {
+    $('anomaliesCard')?.classList.remove('hidden');
+    if ($('anomaliesList')) $('anomaliesList').innerHTML = anomalies.map(a => `
+      <div class="flex justify-between items-center p-2 bg-red-50 dark:bg-red-500/10 rounded-xl">
+        <span class="text-xs font-bold text-slate-600">${new Date(a.month+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'})}</span>
+        <span class="text-xs font-black text-red-500">${fmt.format(a.total)} ₴ (${a.reason})</span>
+      </div>
+    `).join('');
+  } else {
+    $('anomaliesCard')?.classList.add('hidden');
+  }
+
+  // Ковзне середнє
+  const ma12 = sf.getMovingAverage(12);
+  const ma3 = sf.getMovingAverage(3);
+  if ($('movingAvgContent')) $('movingAvgContent').innerHTML = `
+    <div class="flex justify-between"><span class="text-xs font-bold text-slate-500">Останні ${Math.min(records.length,12)} зап.</span><span class="text-sm font-black">${records.length?fmt.format(ma12)+' ₴':'—'}</span></div>
+    <div class="flex justify-between mt-2"><span class="text-xs font-bold text-slate-500">Останні ${Math.min(records.length,3)} зап.</span><span class="text-sm font-black">${records.length?fmt.format(ma3)+' ₴':'—'}</span></div>
+  `;
+
+  // Графік з прогнозом
+  renderMonthChart([curMonth,prediction,nextDate]);
+}
+
+function renderAnalyticsChart(curMonth, prediction, nextDate) {
+  if (!$('analyticsChartCanvas')) return;
+  const canvas = $('analyticsChartCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const width = rect.width, height = rect.height;
+
+  ctx.clearRect(0, 0, width, height);
+  const last12 = monthEntries.slice(0,12).reverse();
+
+  if (!last12.length) {
+    ctx.fillStyle = '#8e8e93';
+    ctx.font = '12px -apple-system';
+    ctx.textAlign = 'center';
+    ctx.fillText('Немає даних', width/2, height/2);
+    return;
+  }
+
+  const padding = { top: 20, bottom: 25, left: 40, right: 20 };
+  const chartW = width - padding.left - padding.right;
+  const chartH = height - padding.top - padding.bottom;
+
+  const values = last12.map(r => r.total);
+  const maxVal = Math.max(...values, 1);
+  const barWidth = chartW / last12.length;
+  const barPad = barWidth * 0.15;
+
+  // Сітка
+  const theme = getComputedStyle(canvas);
+  ctx.strokeStyle = theme.getPropertyValue('--ui-line').trim();
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 3; i++) {
+    const y = padding.top + (chartH / 3) * i;
+    ctx.beginPath();
+    ctx.moveTo(padding.left, y);
+    ctx.lineTo(width - padding.right, y);
+    ctx.stroke();
+  }
+
+  // Стовпчики
+  last12.forEach((r, i) => {
+    const barH = Math.max(2, (r.total / maxVal) * chartH);
+    const x = padding.left + i * barWidth + barPad;
+    const y = padding.top + chartH - barH;
+    const w = barWidth - barPad * 2;
+    const color = theme.getPropertyValue(String(r.id)===chartId?'--brand':'--product-mint').trim();
+
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, w, barH, 4) : ctx.rect(x, y, w, barH);
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    // Мітка місяця
+    ctx.fillStyle = theme.getPropertyValue('--ui-muted').trim();
+    ctx.font = 'bold 11px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText(r.month.slice(5)+'.'+r.month.slice(2,4), x + w / 2, height - 8);
+  });
+
+  if (!prediction) return;
+  ctx.strokeStyle = theme.getPropertyValue('--brand').trim();
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 3]);
+  ctx.beginPath();
+  for (const [index, record] of last12.entries()) {
+    if (record.month > curMonth) break;
+    const [year, month] = record.month.split('-').map(Number);
+    const monthsBefore = (nextDate.getFullYear() - year) * 12 + nextDate.getMonth() + 1 - month;
+    const fitted = prediction.projection - prediction.trend * monthsBefore;
+    const y = padding.top + chartH * (1 - Math.max(0, Math.min(1, fitted / maxVal)));
+    const x = padding.left + (index + 0.5) * barWidth;
+    if (index === 0) ctx.moveTo(x,y);
+    else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+}
+
+window.KomunalkaAnalytics=Object.freeze({render:renderAnalytics});
+})();

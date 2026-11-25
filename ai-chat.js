@@ -55,8 +55,9 @@ class KomunalkaAI {
     this._chatToast('Історію очищено ✓');
   }
 
-  _buildSystemPrompt() {
+  _buildSystemPrompt(billContext) {
     const base='Ти — універсальний AI-помічник у додатку "Комуналка". Відповідай українською на будь-які запитання: побут, навчання, технології, тексти та комунальні послуги. Будь конкретним і зрозумілим. Для питань про комуналку використовуй наведені нижче дані, якщо користувач їх дозволив. Не вигадуй відсутні дані та не стверджуй, що перевірив актуальну інформацію в інтернеті, коли пошуку немає.';
+    if(billContext)return base+' Поясни різницю між нарахованими сумами двох місяців. Суми й зміни вже розраховано. Не перераховуй їх, не вигадуй відсутні значення й не приписуй точний внесок тарифу або споживання, якщо його не визначено. Дані порівняння: '+billContext;
     if(!this._usesContext())return base+' Комунальні дані не надано. За потреби попроси користувача увімкнути їх або ввести потрібні числа.';
     const recs=typeof records!=='undefined'&&Array.isArray(records)?records:[],addrs=typeof addresses!=='undefined'?addresses:[];
     const address=addrs.find(a=>String(a.id)===String(typeof currentAddressId!=='undefined'?currentAddressId:''));
@@ -74,63 +75,59 @@ class KomunalkaAI {
     return base+`\nАДРЕСА: ${address?.name||'Мій дім'}\nПоточні тарифи (не застосовувати до історії): ${JSON.stringify(rates(address?.tariffs||{}))}\nМісяців із залишком: ${recs.filter(rec=>balance(rec)>0).length}.\nОстанні ${sorted.length} місяців:\n${lines.join('\n')||'Дані відсутні'}`;
   }
 
-  async sendMessage(userText) {
+  async sendMessage(userText, {retry=false,billContext=''}={}) {
     if (!userText.trim() || this.isLoading) return;
     this._refreshOwner();
     const owner=this._owner(),generation=++this.generation;
-    if(this._usesContext()&&localStorage.getItem(this._consentKey())!=='yes'){
+    if(!billContext&&this._usesContext()&&localStorage.getItem(this._consentKey())!=='yes'){
       const accepted=typeof showAppConfirm==='function'?await showAppConfirm('Для відповіді AI застосунок надішле ваш запит, назву поточної адреси, тарифи та підсумки останніх 6 місяців зовнішньому AI-провайдеру. Пароль, email постачальника й повна резервна копія не передаються.',{title:'Дозволити AI-аналіз?',confirmLabel:'Дозволити',icon:'🤖'}):confirm('Дозволити передавання підсумків комунальних даних AI-провайдеру?');
       if(!accepted||this._owner()!==owner||generation!==this.generation)return false;localStorage.setItem(this._consentKey(),'yes');
     }
     if(this._owner()!==owner||generation!==this.generation)return false;
     this.abort?.abort();
     this.abort = new AbortController();
-    this._addMsg('user', userText);
+    const latest=this.history.at(-1);
+    if(!retry||latest?.role!=='user'||latest.content!==userText)this._addMsg('user',userText,billContext);
+    else this._render();
     this._setLoading(true);
     try {
       const apiMessages = [
-        { role: 'system', content: this._buildSystemPrompt() },
-        ...this.history.slice(-AI_API_HISTORY).map(m => ({ role: m.role, content: m.content })),
+        { role: 'system', content: this._buildSystemPrompt(billContext) },
+        ...(billContext?[{role:'user',content:userText}]:this.history.filter(m=>!m.billContext&&!m.billReply).slice(-AI_API_HISTORY).map(m=>({role:m.role,content:m.content}))),
       ];
       const payload={action:'ai_chat',messages:apiMessages,max_tokens:AI_MAX_TOKENS,temperature:0.4};
       const res=await secureFetch('POST',{},payload,{signal:this.abort.signal});
       if(this._owner()!==owner||generation!==this.generation)return false;
-      if (res.status === 429) throw new Error('Забагато запитів. Зачекайте хвилину. ⏳');
-      if (!res.ok) {
-        const e = await res.json().catch(()=>({}));
-        const providerMessage = e.error === 'AI_PROVIDERS_FAILED'
-          ? 'AI-провайдер тимчасово недоступний. Спробуйте ще раз за хвилину.'
-          : e.error === 'AI_NOT_CONFIGURED'
-            ? 'AI ще не налаштований адміністратором.'
-            : e.error;
-        throw new Error(providerMessage || `HTTP ${res.status}`);
+      const data = await res.json().catch(()=>({}));
+      if (!res.ok || !data.success) {
+        if(res.status===429)throw new Error('Досягнуто ліміту запитів. Спробуйте пізніше.');
+        if(res.status===401||res.status===403)throw new Error('Сеанс завершився. Увійдіть знову.');
+        if(data.error==='AI_NOT_CONFIGURED')throw new Error('AI ще не налаштований адміністратором.');
+        throw new Error('Не вдалося отримати відповідь. Натисніть «Повторити запит».');
       }
-      const data = await res.json();
-      if (!data.success) {
-        const providerMessage = data.error === 'AI_PROVIDERS_FAILED'
-          ? 'AI-провайдер тимчасово недоступний. Спробуйте ще раз за хвилину.'
-          : data.error === 'AI_NOT_CONFIGURED'
-            ? 'AI ще не налаштований адміністратором.'
-            : data.error;
-        throw new Error(providerMessage || 'Помилка AI');
-      }
-      const reply = data.choices?.[0]?.message?.content?.trim();
-      if (!reply) throw new Error('Порожня відповідь');
+      const content = data.choices?.[0]?.message?.content;
+      const reply = typeof content==='string'?content.trim():'';
+      if (!reply) throw new Error('Відповідь порожня. Натисніть «Повторити запит».');
       if(this._owner()!==owner||generation!==this.generation)return false;
-      this._addMsg('assistant', reply+(data.choices?.[0]?.finish_reason==='length'?'\n\nВідповідь скорочено. Можете попросити продовжити.':''));
+      const shortened=data.choices?.[0]?.finish_reason==='length'?'\n\nВідповідь скорочено.':'';
+      this._addMsg('assistant',reply+shortened,billContext);
       return true;
     } catch (e) {
       if(e.name==='AbortError'||this._owner()!==owner||generation!==this.generation)return false;
-      this._addMsg('error', `⚠️ ${e.message}`);
+      const message=e instanceof TypeError?'Немає з’єднання з AI. Перевірте мережу й повторіть запит.':e.message;
+      this._addMsg('error', `⚠️ ${message}`);
       return false;
     } finally {
       if(generation===this.generation){this._setLoading(false);this.abort=null;}
     }
   }
 
-  _addMsg(role, content) {
+  _addMsg(role, content, billContext='') {
     if (role !== 'error') {
-      this.history.push({ role, content, ts: Date.now() });
+      const message={role,content,ts:Date.now()};
+      if(billContext&&role==='user')message.billContext=billContext;
+      if(billContext&&role==='assistant')message.billReply=true;
+      this.history.push(message);
       this._saveHistory();
     }
     this._renderMsg(role, content, Date.now());
@@ -253,7 +250,11 @@ class KomunalkaAI {
   init() {
     document.getElementById('aiUseContext')?.addEventListener('change',event=>localStorage.setItem(this._contextKey(),event.target.checked?'yes':'no'));
     document.getElementById('aiCancelBtn')?.addEventListener('click',()=>{this.cancel();this._chatToast('Запит скасовано');});
-    document.getElementById('aiRetryBtn')?.addEventListener('click',()=>{const previous=[...this.history].reverse().find(m=>m.role==='user');if(previous)void this.sendMessage(previous.content);});
+    document.getElementById('aiRetryBtn')?.addEventListener('click',()=>{
+      this._refreshOwner();
+      const previous=this.history.findLast(m=>m.role==='user');
+      if(previous)void this.sendMessage(previous.content,{retry:true,billContext:typeof previous.billContext==='string'?previous.billContext.slice(0,2400):''});
+    });
     document.getElementById('aiFabBtn')?.addEventListener('click',  () => this.toggle());
     document.getElementById('aiCloseBtn')?.addEventListener('click', () => this.close());
     document.getElementById('aiClearBtn')?.addEventListener('click', () => {

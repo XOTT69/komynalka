@@ -92,7 +92,8 @@
     const sx=x.reduce((a,b)=>a+b,0),sy=y.reduce((a,b)=>a+b,0),sxy=x.reduce((sum,value,i)=>sum+value*y[i],0),sxx=x.reduce((sum,value)=>sum+value*value,0);
     const divisor=n*sxx-sx*sx;if(!divisor)return null;
     const slope=(n*sxy-sx*sy)/divisor,intercept=(sy-slope*sx)/n;
-    return {predicted:Math.round(Math.max(0,intercept+slope*(ordinal(period)-origin))*100)/100,trend:Math.round(slope*100)/100,confidence:'estimate',sampleMonths:n,spanMonths:x[n-1]+1};
+    const projection=intercept+slope*(ordinal(period)-origin);
+    return {predicted:Math.round(Math.max(0,projection)*100)/100,projection,trend:Math.round(slope*100)/100,confidence:'estimate',sampleMonths:n,spanMonths:x[n-1]+1};
   }
   const messages = {
     DUPLICATE_MONTH: 'Є кілька записів за один місяць. Порівняйте їх перед об’єднанням; жоден запис не видалено.',

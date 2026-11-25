@@ -9,7 +9,7 @@ const APP_BUILD=document.querySelector('meta[name="app-build"]')?.content||'loca
 const APP_PUBLIC_URL = 'https://mykomunalka.pp.ua/';
 const optionalModules=new Map();
 function loadOptionalModule(name){
-  const modules={ai:'ai-chat.js',image:'year-report-image.js',summary:'monthly-summary.js',providerMail:'provider-mail-ui.js'};
+  const modules={ai:'ai-chat.js',analytics:'analytics-workspace.js',image:'year-report-image.js',summary:'monthly-summary.js',providerMail:'provider-mail-ui.js'};
   if(!modules[name])return Promise.reject(new Error('UNKNOWN_MODULE'));
   if(!optionalModules.has(name))optionalModules.set(name,new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=modules[name];script.onload=()=>resolve();script.onerror=()=>{script.remove();optionalModules.delete(name);reject(new Error('MODULE_LOAD_FAILED'));};document.head.append(script);}));
   return optionalModules.get(name);
@@ -2323,170 +2323,11 @@ async function shareAddress(){
 }
 
 // =================== ANALYTICS ===================
-function renderAnalytics() {
-  if (records.length < 3) {
-    $('analyticsCard')?.classList.add('hidden');
-    return;
-  }
-  $('analyticsCard')?.classList.remove('hidden');
-  const sf = new SmartForecast(records);
-  const now = new Date();
-  const nextDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  const nextMonth = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2,'0')}`;
-  const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2,'0')}`;
-
-  // Прогноз
-  const pred = sf.predict(nextMonth);
-  if (pred && $('forecastValue')) {
-    const confLabels = { estimate: 'Орієнтовний тренд' };
-    $('forecastValue').innerHTML = `<span class="text-3xl font-black">~ ${fmt.format(pred.predicted)} ₴</span>`;
-    $('forecastConfidence').innerHTML = `
-      <span class="text-[9px] font-bold ${pred.confidence === 'high' ? 'text-green-500' : pred.confidence === 'medium' ? 'text-yellow-500' : 'text-red-400'}">${confLabels[pred.confidence]} · ${pred.sampleMonths} міс. даних</span>
-      <span class="text-[9px] text-slate-400 ml-2">${new Date(nextMonth+'-01').toLocaleString('uk-UA',{month:'long'})}</span>
-    `;
-    $('forecastCard')?.classList.remove('hidden');
-  } else {
-    if (records.length >= 3) {
-      const avg = Math.round(records.reduce((s,r) => s + r.total, 0) / records.length);
-      if ($('forecastValue')) $('forecastValue').innerHTML = `<span class="text-3xl font-black">~ ${fmt.format(avg)} ₴</span>`;
-      if ($('forecastConfidence')) $('forecastConfidence').innerHTML = `<span class="text-[9px] text-slate-400">Середнє за всі місяці (недостатньо даних для ML)</span>`;
-    }
-  }
-
-  // YoY порівняння
-  const yoy = sf.compareYearOverYear(curMonth);
-  if (yoy && $('yoyCard')) {
-    $('yoyCard')?.classList.remove('hidden');
-    const icon = yoy.change < 0 ? '📉' : '📈';
-    const color = yoy.change < 0 ? 'text-green-500' : yoy.change > 5 ? 'text-red-500' : 'text-slate-500';
-    if ($('yoyContent')) $('yoyContent').innerHTML = `
-      <div class="flex justify-between items-center">
-        <span class="text-xs font-bold text-slate-500">${icon} ${new Date(curMonth+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'})}</span>
-        <span class="text-lg font-black">${fmt.format(yoy.current)} ₴</span>
-      </div>
-      <div class="flex justify-between items-center mt-2">
-        <span class="text-xs font-bold text-slate-500">vs ${new Date((parseInt(curMonth.split('-')[0])-1)+'-'+curMonth.split('-')[1]+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'})}</span>
-        <span class="text-lg font-black ${color}">${yoy.change > 0 ? '+' : ''}${yoy.change}%</span>
-      </div>
-    `;
-  } else {
-    $('yoyCard')?.classList.add('hidden');
-  }
-
-  // Аномалії
-  const anomalies = sf.detectAnomalies();
-  if (anomalies.length > 0 && $('anomaliesCard')) {
-    $('anomaliesCard')?.classList.remove('hidden');
-    if ($('anomaliesList')) $('anomaliesList').innerHTML = anomalies.map(a => `
-      <div class="flex justify-between items-center p-2 bg-red-50 dark:bg-red-500/10 rounded-xl">
-        <span class="text-xs font-bold text-slate-600">${new Date(a.month+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'})}</span>
-        <span class="text-xs font-black text-red-500">${fmt.format(a.total)} ₴ (${a.reason})</span>
-      </div>
-    `).join('');
-  } else {
-    $('anomaliesCard')?.classList.add('hidden');
-  }
-
-  // Ковзне середнє
-  const ma12 = sf.getMovingAverage(12);
-  const ma3 = sf.getMovingAverage(3);
-  if ($('movingAvgContent')) $('movingAvgContent').innerHTML = `
-    <div class="flex justify-between"><span class="text-xs font-bold text-slate-500">За 12 міс</span><span class="text-sm font-black">${fmt.format(ma12)} ₴</span></div>
-    <div class="flex justify-between mt-2"><span class="text-xs font-bold text-slate-500">За 3 міс</span><span class="text-sm font-black">${fmt.format(ma3)} ₴</span></div>
-  `;
-
-  // Графік з прогнозом
-  renderAnalyticsChart(sf, curMonth);
-}
-
-function renderAnalyticsChart(sf, curMonth) {
-  if (!$('analyticsChartCanvas')) return;
-  const canvas = $('analyticsChartCanvas');
-  const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) return;
-  canvas.width = rect.width * dpr;
-  canvas.height = rect.height * dpr;
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const width = rect.width, height = rect.height;
-
-  ctx.clearRect(0, 0, width, height);
-  const sorted = [...records].sort((a,b) => a.month.localeCompare(b.month));
-  const last12 = sorted.slice(-12);
-
-  if (!last12.length) {
-    ctx.fillStyle = '#8e8e93';
-    ctx.font = '12px -apple-system';
-    ctx.textAlign = 'center';
-    ctx.fillText('Немає даних', width/2, height/2);
-    return;
-  }
-
-  const padding = { top: 20, bottom: 25, left: 40, right: 20 };
-  const chartW = width - padding.left - padding.right;
-  const chartH = height - padding.top - padding.bottom;
-
-  const values = last12.map(r => r.total);
-  const maxVal = Math.max(...values, 1);
-  const barWidth = chartW / last12.length;
-  const barPad = barWidth * 0.15;
-
-  // Сітка
-  ctx.strokeStyle = 'rgba(0,0,0,0.05)';
-  ctx.lineWidth = 0.5;
-  for (let i = 0; i <= 3; i++) {
-    const y = padding.top + (chartH / 3) * i;
-    ctx.beginPath();
-    ctx.moveTo(padding.left, y);
-    ctx.lineTo(width - padding.right, y);
-    ctx.stroke();
-  }
-
-  // Стовпчики
-  last12.forEach((r, i) => {
-    const barH = Math.max(2, (r.total / maxVal) * chartH);
-    const x = padding.left + i * barWidth + barPad;
-    const y = padding.top + chartH - barH;
-    const w = barWidth - barPad * 2;
-    const color = r.month === curMonth ? '#007aff' : isRecordPaid(r) ? '#34c759' : getPaymentStatus(r)==='partial' ? '#ffcc00' : '#ff9500';
-
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(x, y, w, barH, 4) : ctx.rect(x, y, w, barH);
-    ctx.fillStyle = color + '80';
-    ctx.fill();
-
-    // Мітка місяця
-    ctx.fillStyle = '#8e8e93';
-    ctx.font = 'bold 8px -apple-system';
-    ctx.textAlign = 'center';
-    ctx.fillText(new Date(r.month + '-01').toLocaleString('uk-UA', { month: 'short' }).slice(0, 3), x + w / 2, height - 8);
-  });
-
-  // Пунктирна лінія прогнозу
-  if (last12.length >= 3) {
-    const trend = sf.calcTrend();
-    if (trend) {
-      ctx.strokeStyle = '#007aff';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 3]);
-      const startX = padding.left;
-      const endX = padding.left + chartW;
-      const startY = padding.top + chartH - ((trend.intercept) / maxVal) * chartH;
-      const endY = padding.top + chartH - ((trend.slope * (last12.length) + trend.intercept) / maxVal) * chartH;
-      ctx.beginPath();
-      ctx.moveTo(startX, Math.max(padding.top, Math.min(padding.top + chartH, startY)));
-      ctx.lineTo(endX, Math.max(padding.top, Math.min(padding.top + chartH, endY)));
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Мітка "Прогноз"
-      ctx.fillStyle = '#007aff';
-      ctx.font = 'bold 9px -apple-system';
-      ctx.textAlign = 'left';
-      ctx.fillText('📈 Тренд', width - padding.right - 50, padding.top + 10);
-    }
-  }
+function renderAnalytics(){
+  if(window.KomunalkaAnalytics){window.KomunalkaAnalytics.render();return;}
+  void loadOptionalModule('analytics').then(()=>{
+    if($('tabAnalytics')?.classList.contains('tab-active'))window.KomunalkaAnalytics.render();
+  }).catch(()=>showToast('Не вдалося відкрити аналітику. Спробуйте ще раз.','⚠️'));
 }
 
 // =================== INIT APP UI ===================

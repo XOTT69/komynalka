@@ -55,7 +55,7 @@ if (!app.includes('escapeAttr')) fail('HTML attribute escaping helper is missing
 if (!app.includes('KomunalkaModel.validateSnapshot') || !app.includes('escapeAttr')) fail('shared write validation and attribute escaping are missing');
 if (!app.includes('CUSTOM_TARIFF_TEMPLATE_KEY')) fail('custom tariff template support is missing');
 if (!app.includes('renderChangeLog')) fail('change log rendering is missing');
-if (!app.includes('nextDate = new Date(now.getFullYear(), now.getMonth() + 1, 1)')) fail('year-safe next-month forecast is missing');
+if (!(await readFile('analytics-workspace.js','utf8')).includes('nextDate = new Date(now.getFullYear(), now.getMonth() + 1, 1)')) fail('year-safe next-month forecast is missing');
 if (!app.includes('applyLiquidGlassLevel')) fail('Liquid Glass runtime settings are missing');
 if (!app.includes('TARIFF_PRESETS')) fail('city/provider tariff presets are missing');
 if (!app.includes('publishCommunityTariffToCloud')) fail('community provider cloud publishing status is missing');

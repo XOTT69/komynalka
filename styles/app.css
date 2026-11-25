@@ -3275,12 +3275,48 @@ html.dark .button-primary {
   display: grid;
   gap: 16px;
 }
-#analyticsCard>.bg-gradient-to-br {
-  background: linear-gradient(145deg,#7588bd 0%,#5f72aa 100%)!important;
-  border: 0!important;
-  border-radius: 20px!important;
-  box-shadow: 0 16px 36px rgb(70 81 125 / .16)!important;
+#analyticsCard.hidden { display: none; }
+.analytics-forecast {
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--ui-line);
+  border-radius: 20px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow);
 }
+.forecast-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.forecast-heading h3 { font-weight: 750; }
+.forecast-icon {
+  display: grid;
+  flex: 0 0 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--product-mint);
+  color: var(--brand);
+}
+#forecastPeriod, #forecastConfidence, .forecast-guide p { color: var(--ui-muted); font-size: .84rem; }
+#forecastPeriod::first-letter { text-transform: uppercase; }
+#forecastValue {
+  margin-top: 10px;
+  font-size: clamp(1.9rem, 6vw, 2.6rem);
+  font-weight: 750;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#forecastConfidence { margin-top: 5px; }
+.forecast-guide {
+  margin-top: 10px;
+  border-top: 1px solid var(--ui-line);
+  color: var(--brand);
+}
+.forecast-guide summary { min-height: 44px; padding-block: 11px; cursor: pointer; font-size: .85rem; font-weight: 650; }
+.forecast-guide p { max-width: 64ch; padding-bottom: 4px; }
 #analyticsCard>.premium-card {
   margin: 0!important;
 }
@@ -4019,4 +4055,44 @@ html.dark .settings-link:nth-child(3n) .settings-icon {
   .overview-workspace {
     gap: 16px;
   }
+}
+
+#billComparisonCard h3, #analyticsChartTitle { font-size: 1.1rem; font-weight: 750; }
+.bill-periods { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-block: 14px; }
+.bill-periods label { display: grid; gap: 5px; min-width: 0; color: var(--ui-muted); font-size: .8rem; }
+.bill-periods select {
+  width: 100%; min-width: 0; min-height: 44px; padding: 7px;
+  border: 1px solid var(--ui-line); border-radius: 9px;
+  background: var(--ui-soft); color: var(--ui-text); font-size: .875rem;
+}
+#billComparisonResult { color: var(--ui-muted); font-size: .875rem; }
+.bill-total, .bill-line {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 4px 14px;
+  overflow-wrap: anywhere;
+}
+.bill-total { padding: 12px; border-radius: 12px; background: var(--product-mint); color: var(--ui-text); }
+.bill-total > strong { font-size: 1.25rem; }
+.bill-lines { margin: 6px 0 0; }
+.bill-line { padding: 10px 0; border-bottom: 1px solid var(--ui-line); }
+.bill-line h4, .bill-line strong { color: var(--ui-text); font-weight: 700; }
+.bill-factors { grid-column: 1 / -1; font-size: .8rem; }
+ul.bill-factors { margin-inline-start: 1rem; list-style: disc; }
+.bill-action {
+  min-height: 44px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--brand-border);
+  background: var(--brand-light); color: var(--brand); font-size: .85rem; font-weight: 700;
+}
+#billExplainAI { margin-top: 12px; }
+#billExplainAI:disabled { opacity: .55; }
+.analytics-chart-scroll { width: 100%; overflow-x: auto; }
+#analyticsCard { min-width: 0; grid-template-columns: minmax(0,1fr); }
+#analyticsPlot { position: relative; }
+#analyticsPlotButtons { position: absolute; inset: 18px 20px 0 40px; display: flex; }
+#analyticsPlotButtons button { min-width: 0; flex: 1; border-radius: 7px; }
+#analyticsPlotButtons button:hover { background: color-mix(in srgb,var(--brand) 10%,transparent); }
+#analyticsPlotButtons button:focus-visible { outline-offset: -3px; }
+#analyticsMonthDetail { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+#analyticsMonthDetail[hidden] { display: none; }
+#analyticsMonthTotal { color: var(--ui-muted); font-size: .85rem; }
+@media (max-width: 360px) {
+  .bill-periods { grid-template-columns: 1fr; }
 }

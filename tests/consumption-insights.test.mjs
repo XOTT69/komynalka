@@ -28,3 +28,36 @@ test('unentered services are not reported as a 100 percent saving, while explici
   assert.equal(I.usage({wPrev:null,wCur:100},'water'),null);
   assert.equal(I.usage({wPrev:0,wCur:100,_enteredPrevious:{wPrev:false}},'water'),null);
 });
+
+test('bill comparison reconciles saved cents and observes only historical changes',()=>{
+ const previous={...water('2026-07',3),total:90.02,waterCost:30.02,customCost:60,tariffSnapshot:{water:10}};
+ const current={...water('2026-09',4),total:135.04,waterCost:44.04,customCost:80,tariffSnapshot:{water:11}};
+ previous.customData={common:{name:'Сервіс',val:60}};
+ current.customData={common:{name:'Сервіс',val:60},new:{name:'Домофон',val:20}};
+ const before=JSON.stringify([previous,current]);
+ const result=I.billComparison(previous,current);
+ const waterRow=result.rows.find(row=>row.label==='Вода');
+ const extras=result.rows.find(row=>row.label==='Додаткові послуги');
+ assert.equal(result.delta,4502);
+ assert.equal(result.residual,1100);
+ assert.equal(waterRow.delta,1402);
+ assert.equal(waterRow.usageFrom,3);
+ assert.equal(waterRow.usageTo,4);
+ assert.equal(waterRow.tariffChanged,true);
+ assert.equal(extras.items[0].name,'Домофон');
+ assert.equal(extras.items[0].from,0);
+ assert.equal(JSON.stringify([previous,current]),before);
+});
+
+test('bill comparison preserves legacy gaps and distinguishes an explicit meter zero',()=>{
+ const old={total:35,wPrev:0,wCur:9,_filled:{water:true},waterCost:35};
+ const current={total:55,wPrev:0,wCur:10,waterCost:55,_enteredPrevious:{wPrev:true},_filled:{water:true}};
+ const water=I.billComparison(old,current).rows[0];
+ assert.equal(water.usageFrom,null);
+ assert.equal(water.usageTo,10);
+ assert.equal(water.tariffChanged,false);
+ assert.equal(I.billComparison(undefined,current),null);
+ const missing=I.billComparison({total:35},current);
+ assert.equal(missing.rows[0].delta,null);
+ assert.equal(missing.residual,2000);
+});
