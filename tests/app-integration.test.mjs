@@ -143,7 +143,7 @@ test('registration creates an isolated account and the account password control 
  const {env,values}=environment(),p=await page(env);try{
   await p.w.performRegistration('fresh-user','StrongPass9','StrongPass9');await delay(100);
   const d=p.w.document;assert.equal(d.getElementById('appScreen').classList.contains('hidden'),false);assert.match(p.w.localStorage.getItem('k_session'),/^s1\./);assert.equal(p.w.localStorage.getItem('k_passHash'),null);
-  const before=JSON.parse(values.get('fresh-user'));assert.equal(before.addresses.length,1);assert.equal(before.pass,undefined);assert.equal(before.credential.algorithm,'PBKDF2-SHA256');
+  const before=JSON.parse(values.get('fresh-user'));assert.equal(before.addresses.length,1);assert.equal(before.pass,undefined);assert.equal(before.credential.algorithm,'scrypt-v1');
   d.getElementById('changePassBtn').click();d.getElementById('cpOldPass').value='StrongPass9';d.getElementById('cpNewPass').value='NewStrongPass8';d.getElementById('cpConfirmPass').value='NewStrongPass8';d.getElementById('cpSubmitBtn').click();await delay(350);
   assert.equal(d.getElementById('changePassModal').classList.contains('hidden'),true);assert.match(p.w.localStorage.getItem('k_session'),/^s1\./);const after=JSON.parse(values.get('fresh-user'));assert.deepEqual(after.addresses,before.addresses);assert.notEqual(after.credential.hash,before.credential.hash);assert.deepEqual(p.errors,[]);
  }finally{p.close();}

@@ -15,7 +15,7 @@ for(const e of archive.entries){
  try{const value=JSON.parse(raw);if(value&&Array.isArray(value.addresses))accounts.push({name:e.name,value});}catch{}
 }
 assert.ok(accounts.length>0);
-const mf=new Miniflare(convertV4MiniflareOptions({modules:true,scriptPath:'.wrangler/check/worker.js',compatibilityDate:'2024-01-01',kvNamespaces:['KV'],durableObjects:{ACCOUNT_STORE:{className:'AccountStore',useSQLite:true}},log:new Log(LogLevel.NONE),outboundService:()=>new Response('Network disabled',{status:503})}));
+const mf=new Miniflare(convertV4MiniflareOptions({modules:true,scriptPath:'.wrangler/check/worker.js',compatibilityDate:'2024-01-01',compatibilityFlags:['nodejs_compat'],kvNamespaces:['KV'],durableObjects:{ACCOUNT_STORE:{className:'AccountStore',useSQLite:true}},log:new Log(LogLevel.NONE),outboundService:()=>new Response('Network disabled',{status:503})}));
 try{
  const kv=await mf.getKVNamespace('KV'),objects=await mf.getDurableObjectNamespace('ACCOUNT_STORE');
  for(const e of archive.entries)await kv.put(e.name,Buffer.from(e.valueBase64,'base64'),e.metadata?{metadata:e.metadata}:{});

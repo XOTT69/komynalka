@@ -2,6 +2,7 @@ name = "komunproga"
 account_id = "45a5c0f818a04d3b461faad5cd5051e0"
 main = "worker.js"
 compatibility_date = "2024-01-01"
+compatibility_flags = ["nodejs_compat"]
 
 [[kv_namespaces]]
 binding = "KV"

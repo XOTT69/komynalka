@@ -1,4 +1,9 @@
-const PASSWORD_ITERATIONS = 210000;
+import { scrypt, timingSafeEqual } from 'node:crypto';
+import { pbkdf2 } from '@noble/hashes/pbkdf2';
+import { sha256 } from '@noble/hashes/sha256';
+
+const SCRYPT = Object.freeze({N: 2 ** 14, r: 8, p: 5});
+const WORKERS_PBKDF2_LIMIT = 100000;
 const PASSWORD_KEY_BYTES = 32;
 
 const encoder = new TextEncoder();
@@ -33,29 +38,40 @@ export async function sha256Hex(value) {
   return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(String(value)))));
 }
 
-async function derive(password, salt, iterations) {
+function deriveScrypt(password, salt) {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, PASSWORD_KEY_BYTES, {...SCRYPT, maxmem: 32 * 1024 * 1024},
+      (error, key) => error ? reject(error) : resolve(key));
+  });
+}
+
+async function deriveLegacy(password, salt, iterations) {
+  if (iterations > WORKERS_PBKDF2_LIMIT) {
+    // The same PBKDF2-SHA256 output, including for verifiers created outside Workers.
+    return pbkdf2(sha256, encoder.encode(password), salt, {c: iterations, dkLen: PASSWORD_KEY_BYTES});
+  }
   const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt, iterations}, material, PASSWORD_KEY_BYTES * 8);
   return new Uint8Array(bits);
 }
 
 export async function createPasswordVerifier(password) {
-  const policyError = passwordPolicy(password);
-  if (policyError) throw new Error(policyError);
+  // Callers either enforce the current password policy or verify an existing password first.
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const hash = await derive(String(password), salt, PASSWORD_ITERATIONS);
-  return {algorithm: 'PBKDF2-SHA256', iterations: PASSWORD_ITERATIONS, salt: toHex(salt), hash: toHex(hash)};
+  const hash = await deriveScrypt(String(password), salt);
+  return {algorithm: 'scrypt-v1', salt: toHex(salt), hash: toHex(hash)};
 }
 
 export async function verifyPassword(password, verifier) {
-  if (!verifier || verifier.algorithm !== 'PBKDF2-SHA256') return false;
+  if (!verifier || !['scrypt-v1', 'PBKDF2-SHA256'].includes(verifier.algorithm)) return false;
   const salt = fromHex(verifier.salt), expected = fromHex(verifier.hash);
+  if (!salt?.length || expected?.length !== PASSWORD_KEY_BYTES) return false;
+  if (verifier.algorithm === 'scrypt-v1') {
+    return salt.length === 16 && timingSafeEqual(await deriveScrypt(String(password), salt), expected);
+  }
   const iterations = Number(verifier.iterations);
-  if (!salt || !expected || expected.length !== PASSWORD_KEY_BYTES || !Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000) return false;
-  const actual = await derive(String(password), salt, iterations);
-  let diff = actual.length ^ expected.length;
-  for (let i = 0; i < Math.max(actual.length, expected.length); i++) diff |= (actual[i] || 0) ^ (expected[i] || 0);
-  return diff === 0;
+  if (!Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000) return false;
+  return timingSafeEqual(await deriveLegacy(String(password), salt, iterations), expected);
 }
 
 export function createOpaqueToken(bytes = 32) {
