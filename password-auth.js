@@ -1,9 +1,7 @@
-import { pbkdf2 } from 'node:crypto';
-
 const PASSWORD_ITERATIONS = 210000;
 const PASSWORD_KEY_BYTES = 32;
-const encoder = new TextEncoder();
 
+const encoder = new TextEncoder();
 
 function toHex(bytes) {
   return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
@@ -35,13 +33,10 @@ export async function sha256Hex(value) {
   return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(String(value)))));
 }
 
-function derive(password, salt, iterations) {
-  return new Promise((resolve,reject)=>{
-    pbkdf2(password,salt,iterations,PASSWORD_KEY_BYTES,'sha256',(error,key)=>{
-      if(error)reject(error);
-      else resolve(key);
-    });
-  });
+async function derive(password, salt, iterations) {
+  const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt, iterations}, material, PASSWORD_KEY_BYTES * 8);
+  return new Uint8Array(bits);
 }
 
 export async function createPasswordVerifier(password) {
