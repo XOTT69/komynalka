@@ -1,0 +1,222 @@
+/* Monthly overview, meter entry and records share the same surface and rhythm. */
+#appScreen {
+  --workspace-bg: var(--ui-bg);
+  --workspace-surface: var(--ui-surface);
+  --workspace-line: var(--ui-line);
+  --workspace-accent: var(--brand);
+  background: var(--workspace-bg) !important;
+}
+#appScreen > header {
+  background: var(--workspace-bg);
+  border-bottom-color: var(--workspace-line);
+}
+#bottomNav .nav-btn.text-brand { background: var(--product-mint) !important; }
+#tabDashboard .dashboard-heading { align-items: flex-start; margin-block: 7px 15px; }
+.dashboard-heading #dashMonthLabel {
+  margin-block: 0 3px;
+  color: var(--ui-muted);
+  font-size: .78rem;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+#tabDashboard .overview-workspace { align-items: start; gap: 14px; }
+#tabDashboard .dashboard-summary {
+  width: 100%;
+  padding: clamp(16px,3vw,26px);
+  background: var(--balance-surface);
+  color: var(--balance-text);
+  border-color: var(--balance-line);
+  border-radius: 23px;
+  box-shadow: var(--ui-shadow);
+}
+#tabDashboard .summary-topline { min-height: 26px; justify-content: space-between; padding: 0; gap: 10px; }
+#balanceTitle { margin: 0; color: var(--balance-muted); font-size: .85rem; font-weight: 550; }
+#tabDashboard #dashBalance { margin: 3px 0 14px; font-size: clamp(2.05rem,8vw,3.3rem); }
+#tabDashboard .summary-split {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,7rem),1fr));
+  gap: 12px;
+  margin: 0;
+  padding-top: 10px;
+}
+#tabDashboard .summary-split p:last-child { margin-top: 2px; font-size: clamp(.9rem,3.7vw,1.14rem); }
+#dashPaymentBtn {
+  color: var(--brand);
+  border: 1px solid var(--balance-line);
+  background: var(--ui-soft);
+  border-radius: 10px;
+  font-size: .74rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  min-height: 44px;
+}
+#tabDashboard #monthlyTasks {
+  border-color: var(--workspace-line);
+  border-radius: 23px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 4px 0;
+}
+#monthlyTasks > .section-heading { margin: 0 0 10px; }
+#monthlyTasksTitle { color: var(--ui-text); font-size: 1.03rem; font-weight: 750; }
+#monthlyTasks #monthlyMailActions {
+  margin: 0 0 6px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+#monthlyTasks .provider-month-row {
+  border: 1px solid var(--workspace-line);
+  border-radius: 14px;
+  margin-bottom: 6px;
+  padding: 9px 11px;
+  gap: 10px;
+  background: var(--workspace-surface);
+}
+.provider-month-label { flex: 1; min-width: 0; }
+#monthlyTasks .provider-month-row .task-icon { flex-shrink: 0; background: var(--product-mint); color: var(--brand); }
+#monthlyTasks .provider-month-row .task-action { color: var(--workspace-accent); }
+#monthlyTasks .provider-month-row.is-ready .task-action {
+  background: var(--action-bg);
+  color: var(--action-text);
+  border-color: transparent;
+}
+#monthlyTasks .month-task { padding-block: 10px; }
+#monthlyTasks .month-task p { font-size: .75rem; line-height: 1.4; }
+#monthlyTasks .monthly-transfers { border-color: var(--workspace-line); }
+.dashboard-next-action { padding-top: 8px; }
+#dashboardNextAction[hidden], #dashPaymentBtn[hidden] { display: none !important; }
+
+#tabCalc > .entry-header {
+  padding: 12px 14px !important;
+  border: 1px solid var(--workspace-line) !important;
+  background: var(--workspace-surface) !important;
+  border-radius: 18px !important;
+  box-shadow: none !important;
+}
+#tabCalc .entry-header .entry-period { margin: 0; }
+#tabCalc .entry-header .entry-charge-preview {
+  margin: 8px 0 0;
+  padding: 7px 0 0;
+  border-top: 1px solid var(--workspace-line);
+}
+#tabCalc .entry-header .entry-charge-preview #heroTotal { font-size: 1.12rem; }
+#tabCalc > .draft-status { margin-block: 4px; font-size: .76rem; }
+#tabCalc .meter-card, #tabHistory .swipe-card {
+  background: var(--workspace-surface);
+  border-color: var(--workspace-line);
+  border-radius: 18px;
+}
+#tabCalc .meter-card { padding: 13px 14px !important; }
+#tabCalc .meter-readings input {
+  min-height: 52px;
+  background: var(--ui-soft);
+  color: var(--ui-text);
+  font-variant-numeric: tabular-nums;
+}
+#tabCalc .meter-heading .w-11 {
+  color: var(--brand);
+  background: var(--product-mint);
+  box-shadow: none;
+}
+#tabCalc #blockElectro .meter-heading .w-11 {
+  color: var(--ui-warning);
+  background: var(--ui-warning-soft);
+}
+#tabCalc .meter-readings input[id$="Cur"] {
+  border: 1px solid var(--brand-border) !important;
+  color: var(--ui-text);
+  font-weight: 750;
+}
+.meter-replacement-link {
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--workspace-accent);
+  font-size: .77rem;
+  font-weight: 650;
+}
+#tabCalc .entry-tools {
+  padding: 12px 14px;
+  border: 1px solid var(--workspace-line);
+  border-radius: 14px;
+  background: var(--workspace-surface);
+}
+#tabCalc .entry-tools button { min-height: 44px; }
+
+#tabHistory .history-year-heading { margin: 12px 4px 4px; }
+#tabHistory .history-year-heading h2 { color: var(--ui-muted); font-size: .85rem; font-weight: 700; }
+#tabHistory .swipe-card { padding: 12px 14px !important; }
+#tabHistory .record-summary { min-height: 55px; }
+#tabHistory .record-summary h4 { font-size: 1.1rem; }
+#tabHistory .history-mail-actions { margin: 6px 0 0; }
+#filterButtons { flex-wrap: wrap; justify-content: flex-end; }
+#filterButtons button { min-height: 36px; }
+.history-batch {
+  padding: 10px 14px;
+  border: 1px solid var(--workspace-line);
+  background: var(--workspace-surface);
+  color: var(--ui-muted);
+  border-radius: 14px;
+}
+.history-batch summary { cursor: pointer; padding-block: 4px; }
+.history-batch-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 6px; }
+.history-batch-toolbar button {
+  padding: 6px 10px;
+  color: var(--workspace-accent);
+  border: 1px solid var(--brand-border);
+  border-radius: 10px;
+  min-height: 44px;
+}
+#appScreen :is(.meter-replacement-link,.history-batch button,#dashPaymentBtn):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+@media (max-width: 399px) {
+  #monthlyTasks .provider-month-row { flex-wrap: nowrap; }
+  #monthlyTasks .provider-month-row .task-action { max-width: 44%; white-space: normal; line-height: 1.2; }
+}
+.history-batch fieldset { display: grid; gap: 3px; margin: 10px 0; max-height: 18rem; overflow: auto; }
+.history-batch legend { font-size: .85rem; color: var(--ui-text); font-weight: 650; }
+.history-batch label {
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 5px;
+}
+.history-batch input { accent-color: var(--workspace-accent); }
+.history-batch button:disabled { opacity: .5; cursor: default; }
+
+.dashboard-heading #dashMonthLabel { text-transform: none; }
+.dashboard-heading #dashMonthLabel::first-letter { text-transform: uppercase; }
+#monthlyTasks [data-month-task="payment"]:not(:has(button)) { display: none; }
+
+#tabCalc .entry-charge-preview { align-items: center; }
+#tabCalc .entry-charge-preview p { color: var(--ui-muted); font-size: .75rem; }
+#entryWorkspaceSave {
+  min-height: 44px;
+  padding: 6px 13px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--action-bg);
+  color: var(--action-text);
+  font-size: .85rem;
+  font-weight: 700;
+}
+#appScreen #dashAddBtn, #appScreen #submitFormBtn {
+  background: var(--action-bg) !important;
+  color: var(--action-text) !important;
+  box-shadow: none;
+}
+#entryWorkspaceSave:not(:disabled):hover,
+#monthlyTasks .provider-month-row.is-ready .task-action:hover {
+  background: var(--action-hover);
+}
+#entryWorkspaceSave:disabled { opacity: .55; cursor: default; }
+
+#tabCalc .entry-period > div { flex-basis: 8.8rem; }
+#tabCalc .entry-period #winterCheckboxWrapper { padding-inline: 8px; }
+@media (max-width: 340px) {
+  #bottomNav .nav-btn span:not(#debtBadge) { font-size: .65rem !important; }
+}

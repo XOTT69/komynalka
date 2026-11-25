@@ -42,9 +42,30 @@ test('email drafts retain explicit zero, separate electricity zones and flag mis
  const service=P.services(address);const card={email:'me@example.org',account:'0007'};
  const water=P.emailDraft(address,service.find(item=>item.id==='water'),card,'2026-09');assert.match(water.body,/Поточні 0\. Попередні 0\. Різниця 0/);
  const electro=P.emailDraft(address,service.find(item=>item.id==='electro'),card,'2026-09');assert.match(electro.body,/День: поточні 108, попередні 100, різниця 8/);assert.match(electro.body,/Ніч: поточні 12, попередні 10, різниця 2/);
- const missing=P.emailDraft(address,service.find(item=>item.id==='water'),card,'2026-10');assert.equal(missing.needsReview,true);assert.equal(missing.body.includes('Попередні 0'),false);
+ const missing=P.emailDraft({...address,records:[address.records[1]]},service.find(item=>item.id==='water'),card,'2026-10');assert.equal(missing.needsReview,true);assert.equal(missing.body.includes('Попередні 0'),false);
  const legacyZero=P.emailDraft({name:'Дім',prefs:{showWater:true},records:[{month:'2026-11',wPrev:0,wCur:5,_filled:{water:true}}]},service.find(item=>item.id==='water'),card,'2026-11');assert.equal(legacyZero.needsReview,true);assert.equal(legacyZero.body.includes('Попередні 0'),false);
  assert.throws(()=>P.email('wrong@'),/INVALID_EMAIL/);assert.throws(()=>P.email('a@example.org\r\nBcc:other@example.org'),/INVALID_EMAIL/);
+});
+
+test('legacy water mail uses the latest unambiguous earlier reading without writing it back',()=>{
+ const old={id:'old',month:'2026-08',wCur:240.1};
+ const onlyElectricity={id:'other-service',month:'2026-09',wCur:0,_filled:{water:false,electro:true}};
+ const current={id:'current',month:'2026-10',wPrev:0,wCur:251.5,_filled:{water:true},waterCost:350,note:'Keep'};
+ const future={id:'future',month:'2026-11',wCur:300};
+ const address={id:'home',records:[future,current,onlyElectricity,old]};
+ const before=structuredClone(address);
+ const draft=P.emailDraft(address,{id:'water',label:'Вода'},{email:'example@example.org'},current.month,current.id);
+ assert.match(draft.body,/251\.5.*240\.1.*11\.4/);
+ assert.equal(P.meterValues(address,'water',current.month)[0].previousFromHistory,true);
+ assert.deepEqual(address,before);
+ const duplicate={...address,records:[...address.records,{...old,id:'other',wCur:241}]};
+ assert.equal(P.meterValues(duplicate,'water',current.month)[0].previous,'');
+ const explicit={...current,_enteredPrevious:{wPrev:true}};
+ assert.equal(P.meterValues({...address,records:[explicit,old]},'water',current.month)[0].previous,'0');
+ const replacement={...current,_meterEvents:{wPrev:{date:'2026-10-12',oldPrevious:240,oldFinal:245,newInitial:200}}};
+ assert.equal(P.meterValues({...address,records:[replacement,old]},'water',current.month)[0].previous,'');
+ const reset={...current,wCur:11};
+ assert.equal(P.meterValues({...address,records:[reset,old]},'water',current.month)[0].previous,'');
 });
 
 test('the saved month supplies water values even when the legacy template contains fixed readings',()=>{

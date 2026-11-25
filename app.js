@@ -505,7 +505,7 @@ function setThemeMode(mode) {
 function applyThemeMode() {
   const isDark = currentMode === 'dark' || (currentMode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', isDark);
-  $('metaThemeColor')?.setAttribute("content", isDark ? "#05060a" : "#f7f9ff");
+  $('metaThemeColor')?.setAttribute("content", isDark ? "#19261f" : "#f4f1ea");
   applyLiquidGlassLevel(currentLiquidGlass);
 }
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (currentMode === 'auto') applyThemeMode(); });
@@ -981,6 +981,7 @@ function launchTabFromLocation(){
   if(window.location.hash==='#reminders'&&!isGuest){switchTab('tabSettings',4);openSettingsPanel('reminders');}
 }
 
+$('dashPaymentBtn')?.addEventListener('click',()=>openMonthlyEntry('paymentStatusInput'));
 $('btnTabDashboard')?.addEventListener('click', ()=>switchTab('tabDashboard',0));
 $('btnTabCalc')?.addEventListener('click',      ()=>switchTab('tabCalc',1));
 $('btnTabHistory')?.addEventListener('click',   ()=>switchTab('tabHistory',2));
@@ -1163,14 +1164,15 @@ function renderMonthlyTasks(){
     const values=KomunalkaProviders.meterValues(address,service.id,period);
     return {service,period,card,values,state:KomunalkaProviders.deliveryState(activeSettings,address.id,service.id,period,values)};
   };
-  const showMailAction=item=>item.card.email||(item.service.id==='water'&&item.values);
+  const showMailAction=item=>item.card.email||item.service.id==='water'||!item.values;
   const readyToTransfer=contacts.map(service=>transferItem(service,periodByService(service))).filter(showMailAction);
   const emailServices=readyToTransfer.filter(item=>item.card.email&&item.values&&item.state!=='sent').map(item=>item.service);
   const lastSaved=lastSavedProviderPeriod;
   const extra=lastSaved?.owner===sessionLogin&&lastSaved.address===address.id
     ?contacts.filter(service=>periodByService(service)!==lastSaved.month).map(service=>transferItem(service,lastSaved.month)).filter(item=>item.values&&showMailAction(item))
     :[];
-  renderMonthlyMailActions([...extra,...readyToTransfer]);
+  renderMonthlyMailActions([...extra,...readyToTransfer].sort((a,b)=>
+    Number(Boolean(b.card.email&&b.values&&b.state!=='sent'))-Number(Boolean(a.card.email&&a.values&&a.state!=='sent'))));
   const entryDone=input.total>0&&input.done===input.total,payDone=Boolean(rec&&getOutstandingAmount(rec)===0),transfersDone=reminders.length>0&&reminders.every(r=>r.done);
   const missing=input.services.filter(s=>!s.done).map(s=>s.label);
   const readingText=input.total?`${input.done} з ${input.total} послуг внесено${missing.length?' · Залишилось: '+missing.join(', '):''}`:'Виберіть послуги в налаштуваннях';
@@ -1186,12 +1188,14 @@ function renderMonthlyTasks(){
   const row=(id,icon,title,subtitle,done,button)=>`<div class="month-task ${done?'task-done':''}" data-month-task="${id}"><span class="task-icon" aria-hidden="true"><i class="fa-solid ${done?'fa-check':icon}"></i></span><div class="task-copy"><h4>${title}</h4><p>${escapeHtml(subtitle)}</p></div>${button}</div>`;
   const action=(id,label,disabled=false)=>`<button type="button" class="task-action" data-month-action="${id}" ${disabled?'disabled':''}>${label}</button>`;
   target.innerHTML=row('readings','fa-pen-to-square','Показники',readingText,entryDone,action(input.total?'readings':'settings',input.total?(entryDone?'Переглянути':'Внести'):'Обрати'))+
-    `<details class="monthly-transfers"><summary>${row('transfer','fa-paper-plane','Передача постачальникам',reminders.length?`${reminders.filter(r=>r.done).length} з ${reminders.length} позначено виконаними`:'Налаштуйте дні передачі показників',transfersDone,'<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>')}</summary><div class="transfer-list">${reminders.length?reminders.map((r,i)=>`<div class="transfer-item"><div><strong>${escapeHtml(r.label)}</strong><p>${escapeHtml(period(r))}${r.done?' · Виконано':r.overdue?' · Період минув':''}</p><p class="transfer-stage ${r.done?'is-done':''}">${escapeHtml(transferStage(r))}</p></div><button type="button" class="task-action" data-transfer-index="${i}" ${!canEditData()||(!r.available&&!r.done)?'disabled':''}>${r.done?'Скасувати':r.available?'Передано':'Ще не час'}</button></div>`).join(''):action('reminders','Налаштувати нагадування')}${emailServices.map(service=>`<button type="button" class="task-action transfer-email-action" data-email-service="${escapeAttr(service.id)}"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Лист: ${escapeHtml(service.label)}</button>`).join('')}${action('providers','Постачальники та кабінети')}<p class="task-note">Лист відкривається як чернетка. Позначайте «Передано» лише після фактичного надсилання.</p></div></details>`+
-    row('payment','fa-wallet','Оплата',paymentText,payDone,action('payment',payDone?'Деталі':'Внести',!rec));
-  const completed=Number(entryDone)+Number(transfersDone)+Number(payDone),steps=2+Number(reminders.length>0),percent=Math.round(completed/steps*100);
+    `<details class="monthly-transfers"><summary>${row('transfer','fa-paper-plane','Графік передачі',reminders.length?`${reminders.filter(r=>r.done).length} з ${reminders.length} позначено виконаними`:'Налаштуйте дні передачі показників',transfersDone,'<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>')}</summary><div class="transfer-list">${reminders.length?reminders.map((r,i)=>`<div class="transfer-item"><div><strong>${escapeHtml(r.label)}</strong><p>${escapeHtml(period(r))}${r.done?' · Виконано':r.overdue?' · Період минув':''}</p><p class="transfer-stage ${r.done?'is-done':''}">${escapeHtml(transferStage(r))}</p></div><button type="button" class="task-action" data-transfer-index="${i}" ${!canEditData()||(!r.available&&!r.done)?'disabled':''}>${r.done?'Скасувати':r.available?'Передано':'Ще не час'}</button></div>`).join(''):action('reminders','Налаштувати нагадування')}${emailServices.map(service=>`<button type="button" class="task-action transfer-email-action" data-email-service="${escapeAttr(service.id)}"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Лист: ${escapeHtml(service.label)}</button>`).join('')}${action('providers','Постачальники та кабінети')}<p class="task-note">Лист відкривається як чернетка. Позначайте «Передано» лише після фактичного надсилання.</p></div></details>`+
+    row('payment','fa-wallet','Оплата',paymentText,payDone,payDone?action('payment','Деталі'):'');
+  const mailThisMonth=readyToTransfer.filter(item=>item.card.email&&item.period===month);
+  const hasTransfer=reminders.length>0||mailThisMonth.length>0;
+  const transferComplete=hasTransfer&&reminders.every(reminder=>reminder.done)&&mailThisMonth.every(item=>item.state==='sent');
+  const completed=Number(entryDone)+Number(transferComplete)+Number(payDone),steps=2+Number(hasTransfer);
   $('monthlyTasksCount').textContent=`${completed} / ${steps}`;
-  if($('monthlyTasksProgress'))$('monthlyTasksProgress').style.width=percent+'%';
-  if($('monthlyTasksProgressText'))$('monthlyTasksProgressText').textContent=completed===steps?'Усе готово — місяць під контролем':`Виконано ${percent}%. Наступний крок підсвічено вище.`;
+  $('monthlyTasksProgressText').textContent=`Виконано ${completed} з ${steps} справ за місяць`;
   target.querySelectorAll('[data-month-action]').forEach(button=>button.addEventListener('click',()=>{if(['settings','reminders','providers'].includes(button.dataset.monthAction)){switchTab('tabSettings',4);if(button.dataset.monthAction==='providers')$('providerMonth').value=getMonthKey();openSettingsPanel(button.dataset.monthAction==='settings'?'home':button.dataset.monthAction);return;}openMonthlyEntry(button.dataset.monthAction==='payment'?'paymentStatusInput':({water:'wCur',hotWater:'hwCur',electro:'dCur',gas:'gCur'}[input.services.find(s=>!s.done)?.id]||'monthInput'));}));
   target.querySelectorAll('[data-transfer-index]').forEach(button=>button.addEventListener('click',()=>{
     if(!requireEdit())return;const reminder=reminders[Number(button.dataset.transferIndex)];if(!reminder||(!reminder.available&&!reminder.done))return;
@@ -1211,7 +1215,9 @@ function renderMonthlyTasks(){
   const icon=$('dashAddBtn').querySelector('i');if(icon)icon.className=`fa-solid ${({setup:'fa-gear',readings:'fa-pen-to-square',email:'fa-envelope',transfer:'fa-paper-plane',payment:'fa-wallet',review:'fa-check'})[next.kind]}`;
   const end=next.reminder?new Date(next.reminder.end).toLocaleDateString('uk-UA',{day:'numeric',month:'long',timeZone:'UTC'}):'';
   $('dashNextActionMeta').textContent=next.reminder?`${next.reminder.overdue?'Період минув':'Наступна дія'} · ${next.reminder.label} · до ${end}`:next.kind==='readings'?'Наступна дія · '+(input.services.find(service=>!service.done)?.label||'показники'):next.kind==='payment'?'Наступна дія · оплата':next.kind==='setup'?'Почніть із потрібних послуг':'Справи за місяць виконано';
-  $('dashboardActionHint').textContent=({setup:'Налаштування збережуться для цієї адреси',readings:'Попередні значення вже підтягуються з історії',email:'Лист готовий до перевірки. Передачу підтвердите після надсилання.',transfer:'Відкрийте список послуг і позначте фактично передані',payment:'Збережіть оплату у своєму обліку',review:reminders.length?'Показники внесено, передача й оплата позначені':'Показники та оплата за місяць збережені'})[next.kind];
+  $('dashboardNextAction').hidden=next.kind!=='transfer'||!next.reminder?.overdue;
+  $('dashPaymentBtn').hidden=!rec||payDone||!canEditData();
+
 }
 function providerPeriodLabel(month){
   return new Intl.DateTimeFormat('uk-UA',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z'));
@@ -1223,16 +1229,21 @@ function renderMonthlyMailActions(items){
   if(panel.hidden)return;
   for(const {service,period,values,state,card} of items){
     const row=document.createElement('div');row.className='provider-month-row';
-    const label=document.createElement('div');
+    if(values&&card.email&&state!=='sent')row.classList.add('is-ready');
+    const label=document.createElement('div');label.className='provider-month-label';
+    const iconBox=document.createElement('span');iconBox.className='task-icon';
+    const icon=document.createElement('i');icon.className='fa-solid fa-'+service.icon;icon.setAttribute('aria-hidden','true');iconBox.append(icon);
     const title=document.createElement('strong');title.textContent=service.label;
     const subtitle=document.createElement('small');
-    subtitle.textContent=providerPeriodLabel(period)+' · '+(state==='changed'?'Показники змінено':state==='sent'?'Передано':values?(card.email?'Лист готовий':'Показник збережено'):'Потрібен запис');
+    const current=values?.length===1?values[0].current.replace('.',',')+' '+values[0].unit:'';
+    const status=state==='changed'?'Показники змінено':state==='sent'?'Передано':values?(card.email?'Лист готовий':'Показник збережено'):'Потрібен запис';
+    subtitle.textContent=[providerPeriodLabel(period),current,status].filter(Boolean).join(' · ');
     label.append(title,subtitle);
     const action=document.createElement('button');action.type='button';action.className='task-action';
     const ambiguous=KomunalkaProviders.periodRecords(currentAddressSnapshot(),period).length>1;
-    action.textContent=values?(!card.email?'Додати email':state==='sent'?'Переглянути':'Підготувати лист'):(ambiguous?'Вибрати запис':'Внести');
+    action.textContent=values?(!card.email?'Додати email':state==='sent'?'Переглянути':'Передати'):(ambiguous?'Вибрати запис':'Внести');
     action.addEventListener('click',()=>values?openProviderEmail(service.id,period):ambiguous?openProviderHistory(period):openMonthlyEntry(providerReadingFields[service.id],period));
-    row.append(label,action);panel.append(row);
+    row.append(iconBox,label,action);panel.append(row);
   }
 }
 function openProviderHistory(month){
@@ -1283,7 +1294,8 @@ function renderDashboard() {
   const curMonth=getMonthKey();
   if($('dashMonthLabel')) $('dashMonthLabel').textContent=new Date(curMonth+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'});
   const streak=getStreak(records); if($('streakValue')) $('streakValue').textContent=streak; renderStreakDots(streak);
-  const curRec=records.find(r=>r.month===curMonth); if(curRec)animateNumber($('dashCurrentMonth'),curRec.total);else if($('dashCurrentMonth'))$('dashCurrentMonth').textContent='—';
+  const curRec=records.find(r=>r.month===curMonth);
+  if($('dashCurrentMonth'))$('dashCurrentMonth').textContent=curRec?fmt.format(curRec.total)+' ₴':'—';
   if($('dashBalance'))$('dashBalance').textContent=curRec?fmt.format(getOutstandingAmount(curRec))+' ₴':'—';
   if($('dashPaid'))$('dashPaid').textContent=curRec?fmt.format(getPaidAmount(curRec))+' ₴':'—';
   if($('dashServices')){
@@ -1469,8 +1481,10 @@ function validateReadingsUI() {
     input.classList.toggle('input-invalid',invalid);input.setAttribute('aria-invalid',String(invalid));
     if(invalid)hasInvalid=true;
   }
-  const btn=$('submitFormBtn');
-  if(btn){btn.disabled=hasInvalid||!canEditData();btn.classList.toggle('opacity-60',hasInvalid);}
+  for(const id of ['submitFormBtn','entryWorkspaceSave']){
+    const button=$(id);
+    if(button){button.disabled=hasInvalid||!canEditData();button.classList.toggle('opacity-60',hasInvalid);}
+  }
   if(hasInvalid&&$('heroTotal')) $('heroTotal').innerHTML=`<span class="text-lg text-red-300">Перевірте показники</span>`;
   return !hasInvalid;
 }
@@ -2035,6 +2049,7 @@ function renderRecords(){
   switch(sortVal){case 'date-desc':sorted.sort((a,b)=>new Date(b.month)-new Date(a.month));break;case 'date-asc':sorted.sort((a,b)=>new Date(a.month)-new Date(b.month));break;case 'amount-desc':sorted.sort((a,b)=>b.total-a.total);break;case 'amount-asc':sorted.sort((a,b)=>a.total-b.total);break;}
   if(currentFilter==='paid')  sorted=sorted.filter(r=>isRecordPaid(r));
   if(currentFilter==='unpaid')sorted=sorted.filter(r=>getOutstandingAmount(r)>0);
+  if(currentFilter==='partial')sorted=sorted.filter(r=>getPaymentStatus(r)==='partial');
   const search=$('searchRecords')?.value?.trim().toLowerCase()||'';
   if(search)sorted=sorted.filter(r=>new Date(r.month+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'}).toLowerCase().includes(search)||r.month.includes(search)||String(r.note||'').toLowerCase().includes(search));
   renderHistoryChart([...records].sort((a,b)=>new Date(a.month)-new Date(b.month)));
@@ -2044,20 +2059,30 @@ function renderRecords(){
   const viewKey=JSON.stringify([sessionLogin,currentAddressId,sortVal,currentFilter,search]);if(viewKey!==historyViewKey){historyViewKey=viewKey;historyVisibleLimit=48;}
   const visibleRecords=sorted.slice(0,historyVisibleLimit);
   const periods=new Map();for(const r of records)periods.set(r.month,(periods.get(r.month)||0)+1);const duplicates=[...periods].filter(([,count])=>count>1);if(duplicates.length){const notice=document.createElement('p');notice.className='import-notice';notice.setAttribute('role','status');notice.textContent='Усі записи збережено. Є кілька записів за місяць: '+duplicates.map(([month])=>month).join(', ')+'. Порівняйте їх перед зміною сум.';list.append(notice);}
-  const unpaidCount=visibleRecords.filter(r=>getOutstandingAmount(r)>0).length;
-  if(unpaidCount>0&&currentFilter!=='paid'){
-    const batchBar=document.createElement('div');
-    batchBar.className='bg-gradient-to-r from-green-500 to-emerald-600 p-4 rounded-2xl flex justify-between items-center text-white mb-4';
-    batchBar.innerHTML=`<div><p class="text-xs font-bold opacity-80">${unpaidCount} з боргом у списку</p><p class="text-sm font-black">${fmt.format(visibleRecords.reduce((s,r)=>s+getOutstandingAmount(r),0))} ₴</p></div><button class="batch-pay-btn px-4 py-2 bg-white/20 rounded-xl text-xs font-bold active:scale-95 transition-transform border border-white/20">Позначити сплаченими</button>`;
-    list.appendChild(batchBar);
-    batchBar.querySelector('.batch-pay-btn')?.addEventListener('click',()=>{if(!requireEdit('У режимі перегляду не можна змінювати оплату'))return;if(confirm(`Позначити ${unpaidCount} видимих записів як оплачені?`)){const payableIds=new Set(visibleRecords.filter(r=>getOutstandingAmount(r)>0).map(r=>r.id));records.forEach(r=>{if(payableIds.has(r.id))setRecordPayment(r,'paid',r.total);});addChangeLog('visible_records_paid',{count:payableIds.size});renderRecords();renderDashboard();syncCurrentAddress();syncToCloud();checkNewAchievements();showToast(`${unpaidCount} записів позначено сплаченими`,'✅');}});
+  const batchActions=document.createElement('details');
+  batchActions.className='history-batch';
+  const payable=visibleRecords.filter(record=>getOutstandingAmount(record)>0);
+  if(payable.length&&canEditData()){
+    batchActions.innerHTML=`<summary>Масові дії</summary><fieldset><legend>Виберіть записи для позначки оплати</legend>${payable.map((record,index)=>`<label><input type="checkbox" value="${index}"><span>${escapeHtml(providerPeriodLabel(record.month))}</span><strong>${fmt.format(getOutstandingAmount(record))} ₴</strong></label>`).join('')}</fieldset><button type="button" class="batch-pay-btn" disabled>Позначити вибрані сплаченими</button>`;
+    const select=()=>[...batchActions.querySelectorAll('input:checked')].map(box=>payable[Number(box.value)]);
+    const button=batchActions.querySelector('.batch-pay-btn');
+    batchActions.addEventListener('change',()=>{button.disabled=select().length===0;});
+    button.addEventListener('click',()=>{
+      const selected=select();
+      if(!selected.length||!requireEdit()||!confirm(`Позначити як сплачені записи (${selected.length})?`))return;
+      selected.forEach(record=>setRecordPayment(record,'paid',record.total));
+      addChangeLog('visible_records_paid',{count:selected.length});
+      renderRecords();renderDashboard();syncCurrentAddress();syncToCloud();checkNewAchievements();
+      showToast(`Позначено сплаченими (${selected.length})`,'✅');
+    });
   }
   let lastYear=null;
   visibleRecords.forEach(rec=>{
     const yr=rec.month.split('-')[0];
-    if(yr!==lastYear){lastYear=yr;const h=document.createElement('div');h.className="flex items-center gap-4 mt-6 mb-3";h.innerHTML=`<h2 class="text-lg font-black text-slate-300 dark:text-slate-600">${yr}</h2><div class="h-[1px] flex-1 bg-slate-200 dark:bg-white/5"></div>`;list.appendChild(h);}
+    if(sortVal.startsWith('date-')&&yr!==lastYear){lastYear=yr;const h=document.createElement('div');h.className="history-year-heading flex items-center gap-4";h.innerHTML=`<h2 class="text-lg font-black text-slate-300 dark:text-slate-600">${yr}</h2><div class="h-[1px] flex-1 bg-slate-200 dark:bg-white/5"></div>`;list.appendChild(h);}
     list.appendChild(createRecordCard(rec));
   });
+  if(batchActions.firstChild)list.appendChild(batchActions);
   if(sorted.length>visibleRecords.length){const footer=document.createElement('div');footer.className='history-pagination';const count=document.createElement('p');count.textContent=`Показано ${visibleRecords.length} із ${sorted.length}`;const more=document.createElement('button');more.type='button';more.id='historyLoadMore';more.textContent='Показати наступні 48';more.addEventListener('click',()=>{historyVisibleLimit+=48;renderRecords();$('historyLoadMore')?.focus({preventScroll:true});});footer.append(count,more);list.append(footer);}
 }
 
@@ -3290,7 +3315,14 @@ async function copyProviderText(text,button=null,label='Скопійовано')
     await navigator.clipboard.writeText(text);
     const status=$('providerCopyStatus');
     if(status&&($('providerEmailDialog')?.open||$('providerEmailDialog')?.hasAttribute('open'))){status.textContent=label+' ✓';status.classList.remove('hidden');}
-    if(button){const original=button.dataset.originalCopyLabel||button.textContent;button.dataset.originalCopyLabel=original;button.textContent='Скопійовано ✓';button.dataset.copied='true';setTimeout(()=>{button.textContent=original;delete button.dataset.copied;},2200);}
+    if(button){
+      const copyLabel=button.querySelector('span')||(!button.children.length?button:null);
+      const original=button.dataset.originalCopyLabel||(copyLabel?.textContent||'');
+      button.dataset.originalCopyLabel=original;
+      if(copyLabel)copyLabel.textContent='Скопійовано ✓';
+      button.dataset.copied='true';
+      setTimeout(()=>{if(copyLabel)copyLabel.textContent=original;delete button.dataset.copied;},2200);
+    }
     else showToast(label,'✓');
   }
   catch{const dialog=$('providerCopyDialog');$('providerCopyText').value=text;if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');$('providerCopyText').focus();$('providerCopyText').select();}

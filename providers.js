@@ -41,6 +41,24 @@
   function periodRecords(address,month){
     return (address.records||[]).filter(record=>record.month===month);
   }
+  function priorWaterReading(address,id,month,previousKey,currentKey){
+    let latest=null, ambiguous=false;
+    for(const record of address.records||[]){
+      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(record.month)||record.month>=month)continue;
+      if(record._filled?.[id]===false&&!record._meterEvents?.[previousKey])continue;
+      if(!latest||record.month>latest.month){
+        latest=record;
+        ambiguous=false;
+      }else if(record.month===latest.month){
+        ambiguous=true;
+      }
+    }
+    if(!latest||ambiguous||latest._filled?.[id]===false||latest._enteredCurrent?.[currentKey]===false)return null;
+    const value=latest[currentKey];
+    if(value==null||value===''||!Number.isFinite(Number(value)))return null;
+    if(Number(value)>0||(Number(value)===0&&(latest._filled?.[id]===true||latest._enteredCurrent?.[currentKey]===true)))return value;
+    return null;
+  }
   function meterValues(address,id,month,recordId){
     const matches=periodRecords(address,month);
     const rec=recordId==null?(matches.length===1?matches[0]:null):matches.find(record=>String(record.id)===String(recordId));
@@ -48,11 +66,16 @@
     const keys={water:[['wPrev','wCur','Вода','м³']],hotWater:[['hwPrev','hwCur','Гаряча вода','м³']],electro:(rec.calculationMode?.twoZone??address.prefs?.electroTwoZone)?[['dPrev','dCur','День','кВт·год'],['nPrev','nCur','Ніч','кВт·год']]:[['dPrev','dCur','Світло','кВт·год']],gas:[['gPrev','gCur','Газ','м³']]}[id];
     if(!keys)return null;
     const values=keys.map(([previousKey,currentKey,label,unit])=>{
-      const current=rec[currentKey],previous=rec[previousKey];
+      const current=rec[currentKey],savedPrevious=rec[previousKey],replacement=rec._meterEvents?.[previousKey];
       if(rec._enteredCurrent?.[currentKey]===false||current===null||current===undefined||current===''||!Number.isFinite(Number(current))||Number(current)<0)return null;
-      const hasPrevious=rec._enteredPrevious?.[previousKey]!==false&&previous!==null&&previous!==undefined&&previous!==''&&Number.isFinite(Number(previous))&&Number(previous)>=0&&Number(current)>=Number(previous)&&(rec._enteredPrevious?.[previousKey]===true||Number(previous)>0);
-      const replacement=rec._meterEvents?.[previousKey],difference=hasPrevious?(typeof KomunalkaMeters!=='undefined'?KomunalkaMeters.usage(previous,current,replacement):Number(current)-Number(previous)):null;
-      return {label,unit,current:String(current),previous:hasPrevious?String(previous):'',difference:difference===null?'':String(difference),...(replacement?{replacement}:{})};
+      const enteredPrevious=rec._enteredPrevious?.[previousKey];
+      const previousMissing=enteredPrevious===false||(enteredPrevious!==true&&(savedPrevious==null||savedPrevious===''||Number(savedPrevious)===0));
+      const historyPrevious=previousMissing&&!replacement&&(id==='water'||id==='hotWater')
+        ?priorWaterReading(address,id,month,previousKey,currentKey):null;
+      const previous=previousMissing?historyPrevious:savedPrevious;
+      const hasPrevious=previous!=null&&previous!==''&&Number.isFinite(Number(previous))&&Number(previous)>=0&&Number(current)>=Number(previous);
+      const difference=hasPrevious?(typeof KomunalkaMeters!=='undefined'?KomunalkaMeters.usage(previous,current,replacement):Number((Number(current)-Number(previous)).toFixed(6))):null;
+      return {label,unit,current:String(current),previous:hasPrevious?String(previous):'',difference:difference===null?'':String(difference),...(replacement?{replacement}:{}),...(hasPrevious&&historyPrevious!==null?{previousFromHistory:true}:{})};
     });
     if(values.some(value=>value===null))return null;
     if(rec._filled?.[id]!==true&&!values.some(value=>Number(value.current)>0))return null;

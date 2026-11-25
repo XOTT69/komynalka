@@ -49,7 +49,7 @@ if (!app.includes('restoreFromLocalBackup')) fail('offline local-backup restore 
 if (!app.includes('tariffSnapshot')) fail('record tariff snapshots are missing');
 if (!app.includes('komynalka_pre_import_backup')) fail('pre-import backup is missing');
 if (!app.includes('showActionToast')) fail('action toast with undo/rollback is missing');
-if (!app.includes('payableIds')) fail('batch pay is not scoped to visible records');
+if (!app.includes('const payable=visibleRecords.filter') || !app.includes('selected.forEach(record=>setRecordPayment')) fail('batch pay is not scoped to selected visible records');
 if (!app.includes('getSaveAnomalyWarning')) fail('save-time anomaly warning is missing');
 if (!app.includes('escapeAttr')) fail('HTML attribute escaping helper is missing');
 if (!app.includes('KomunalkaModel.validateSnapshot') || !app.includes('escapeAttr')) fail('shared write validation and attribute escaping are missing');

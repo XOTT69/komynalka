@@ -12,12 +12,17 @@
     $('replacementError').textContent='';
     $('replacementRemove').classList.toggle('hidden',!event);
   }
-  $('meterReplacementBtn')?.addEventListener('click',()=>{
+  function openReplacement(event){
     if(!requireEdit()||!saveDraft())return;
     context={owner:sessionLogin,address:currentAddressId,month:$('monthInput').value};
     $('replacementMeter').innerHTML=definitions.filter(([key,,pref])=>prefs[pref]&&(key!=='nPrev'||prefs.electroTwoZone)).map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
-    if(!$('replacementMeter').options.length){context=null;return showToast('Спочатку увімкніть послугу в налаштуваннях адреси.');}fill();const dialog=$('meterReplacementDialog');if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');
-  });
+    if(!$('replacementMeter').options.length){context=null;return showToast('Спочатку увімкніть послугу в налаштуваннях адреси.');}
+    const requested=event.currentTarget.dataset.replaceMeter;
+    if(requested&&[...$('replacementMeter').options].some(option=>option.value===requested))$('replacementMeter').value=requested;
+    fill();const dialog=$('meterReplacementDialog');if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');
+  }
+  $('meterReplacementBtn')?.addEventListener('click',openReplacement);
+  document.querySelectorAll('[data-replace-meter]').forEach(button=>button.addEventListener('click',openReplacement));
   $('replacementMeter')?.addEventListener('change',fill);
   $('replacementCancel')?.addEventListener('click',close);
   $('meterReplacementDialog')?.addEventListener('cancel',()=>{context=null;});

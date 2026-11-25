@@ -3,10 +3,11 @@
 (function(){
 let providerEmailDraftContext=null;
 function updateProviderMailLink(){
-  const link=$('providerOpenMail'),copy=$('providerCopyFullMail'),choice=$('providerMailDestination'),help=$('providerMailDestinationHelp');
+  const link=$('providerOpenMail'),choice=$('providerMailDestination'),help=$('providerMailDestinationHelp');
   if(!link||!choice)return;
   const destination=choice.value;
-  link.classList.toggle('hidden',destination==='copy');copy?.classList.toggle('hidden',destination!=='copy');
+  link.classList.toggle('hidden',destination==='copy');
+  $('providerMailChoice').textContent=choice.selectedOptions[0]?.textContent||'';
   help.textContent=destination==='gmail'?'Заповнена чернетка відкриється у Gmail.':destination==='copy'?'Скопіюйте лист повністю або окремими полями.':'Відкриється пошта за замовчуванням на пристрої.';
   if(destination==='copy')return;
   const draft={to:$('providerEmailTo').value,subject:$('providerEmailSubjectText').value,body:$('providerEmailBodyText').value};
@@ -72,6 +73,7 @@ function openEmail(id,month=$('providerMonth')?.value||getMonthKey(),recordId){
   const notices=[];
   if(KomunalkaProviders.templateNeedsReadings(card.emailBody,values.length))notices.push('У власному шаблоні бракує поля показників. Використано стандартний текст із цього запису.');
   if(values.some(value=>!value.previous))notices.push('У записі бракує попереднього показника. У листі залишено лише відомі значення.');
+  if(values.some(value=>value.previousFromHistory))notices.push('Попередній показник взято з історії цієї адреси.');
   if(values.some(value=>value.replacement))notices.push('У цьому місяці замінено лічильник. Перевірте обидва показники перед надсиланням.');
   $('providerEmailNotice').classList.toggle('hidden',notices.length===0);
   $('providerEmailNotice').textContent=notices.join(' ');

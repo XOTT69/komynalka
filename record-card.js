@@ -70,6 +70,7 @@ function createRecordCard(rec) {
         <div class="w-8 h-8 flex items-center justify-center bg-slate-50 dark:bg-white/5 rounded-full text-slate-400"><i class="chevron-icon fa-solid fa-chevron-down transition-transform duration-300"></i></div>
       </div>
     </div>
+  ${mailServices.length?`<div class="history-mail-actions">${mailServices.map(service=>`<button type="button" data-history-mail="${escapeAttr(service.id)}"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Лист · ${escapeHtml(service.label)}</button>`).join('')}</div>`:''}
     <div class="details-panel hidden">
       <div class="border-t border-slate-100 dark:border-white/5 pt-5 mt-5">
         ${rec.total > 0 ? `<div class="flex items-center gap-4 bg-slate-50 dark:bg-black/50 p-4 rounded-2xl border border-slate-100 dark:border-white/5 mb-5"><div class="w-14 h-14 rounded-full shrink-0 shadow-sm border border-slate-200 dark:border-white/10" style="background:${conic}"></div><div class="flex flex-col gap-1 text-[10px] font-bold text-slate-500 w-full">${pW>0?`<div class="flex justify-between"><span>💧 Вода</span><span>${Math.round(pW)}%</span></div>`:''}${pHW>0?`<div class="flex justify-between"><span>🌡️ Гар.</span><span>${Math.round(pHW)}%</span></div>`:''}${pE>0?`<div class="flex justify-between"><span>⚡ Світло</span><span>${Math.round(pE)}%</span></div>`:''}${pG>0?`<div class="flex justify-between"><span>🔥 Газ</span><span>${Math.round(pG)}%</span></div>`:''}${(100-pW-pHW-pE-pG)>1?`<div class="flex justify-between"><span>📦 Інше</span><span>${Math.round(100-pW-pHW-pE-pG)}%</span></div>`:''}</div></div>` : ''}
@@ -84,7 +85,7 @@ function createRecordCard(rec) {
           ${rec.note ? `<div class="mt-3 p-3 bg-slate-50 dark:bg-black/50 rounded-xl text-xs text-slate-500 italic"><i class="fa-solid fa-sticky-note mr-1"></i>${escapeHtml(rec.note)}</div>` : ''}
         </div>
       </div>
-      ${mailServices.length?`<div class="history-mail-actions">${mailServices.map(service=>`<button type="button" data-history-mail="${escapeAttr(service.id)}"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Лист · ${escapeHtml(service.label)}</button>`).join('')}</div>`:''}
+
       ${canEditData()&&outstanding>0&&KomunalkaProviders.periodRecords(currentAddressSnapshot(),rec.month).length===1?`<button type="button" class="history-partial-action" data-history-partial>Внести суму оплати</button>`:''}
       <div class="flex gap-2.5 mt-4 pt-3 border-t border-slate-100 dark:border-white/5">
         <button type="button" class="rec-pay flex-1 py-3.5 rounded-2xl font-bold text-xs border active:scale-[0.96] transition-all ${recPaid ? 'bg-slate-50 dark:bg-[#2c2c2e] text-slate-500 border-slate-200 dark:border-white/10' : 'bg-gradient-to-r from-brand to-blue-600 text-white shadow-lg border-brand'}" data-rec-id="${escapeAttr(recId)}">${recPaid ? '↩ Нараховано' : '✓ Оплачено'}</button>
