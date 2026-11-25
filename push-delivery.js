@@ -32,6 +32,22 @@ export async function sendReminder(env,subscription,message){
   finally{clearTimeout(timer);}
   return response.status;
 }
+function telegramReminderLinks(reminders){
+  const addressIndexes=new Map();
+  const lines=[];
+  let size=0;
+  for(const reminder of reminders){
+    const addressId=String(reminder.addressId||'default');
+    if(!addressIndexes.has(addressId))addressIndexes.set(addressId,addressIndexes.size+1);
+    const query='address='+encodeURIComponent(addressId)+'&reminder='+encodeURIComponent(reminder.id)+'&month='+reminder.cycle;
+    const label=String(reminder.label).replace(/\s+/g,' ').trim().slice(0,70);
+    const line=`Адреса ${addressIndexes.get(addressId)} · ${label}: https://mykomunalka.pp.ua/index.html?${query}#calc`;
+    if(size+line.length+1>3300)return [...lines,'Решта нагадувань — у застосунку.'].join('\n');
+    lines.push(line);
+    size+=line.length+1;
+  }
+  return lines.join('\n');
+}
 export async function deliverReminders(ctx,env,send=sendReminder,now=new Date(),sendTg=sendTelegram){
   const push=await ctx.storage.get('push')||{subscriptions:[]},telegram=await ctx.storage.get('telegram');if(!push.subscriptions.length&&!telegram?.chatId)return;
   const state=await ctx.storage.get('account'),time=R.notificationTime(state?.value?.accountSettings||{});
@@ -45,7 +61,8 @@ export async function deliverReminders(ctx,env,send=sendReminder,now=new Date(),
   const reminders=addresses.flatMap(a=>R.due(a,state.value.accountSettings||{},now));if(!reminders.length)return;
   const labels=[...new Set(reminders.map(r=>r.label))];
   const addressId=String(reminders[0].addressId||'default');
-  const message={title:'Комуналка · нагадування',body:`Час передати показники: ${labels.join(', ').slice(0,300)}. Відкрийте застосунок, щоб позначити передані.`,tag:`komunalka-reminder-${today}`,addressId};
+  const {id,cycle}=reminders[0];
+  const message={title:'Комуналка · нагадування',body:`Час передати показники: ${labels.join(', ').slice(0,300)}. Відкрийте застосунок, щоб позначити передані.`,tag:`komunalka-reminder-${today}`,addressId,reminder:{id,cycle}};
   let retry=false;const metrics=[];
   const subscriptions=await Promise.all(push.subscriptions.map(async entry=>{
     if(!pushConfigured(env))return entry;
@@ -56,9 +73,8 @@ export async function deliverReminders(ctx,env,send=sendReminder,now=new Date(),
   await ctx.storage.put('push',{subscriptions:subscriptions.filter(Boolean)});
   if(telegram?.chatId&&env.TG_BOT_TOKEN&&telegram.lastDay!==today){
     const started=performance.now();let recorded=false;try{
-      const targets=[...new Set(reminders.map(item=>String(item.addressId||'default')))];
-      const links=targets.slice(0,10).map((id,index)=>`Адреса ${index+1}: https://mykomunalka.pp.ua/index.html?address=${encodeURIComponent(id)}#calc`).join('\n');
-      const text=`Комуналка · нагадування\nЧас передати показники: ${labels.join(', ').slice(0,250)}.\nВнести показники:\n${links}${targets.length>10?'\nРешта адрес — у застосунку.':''}\nПісля передачі позначте її в застосунку.`;
+      const links=telegramReminderLinks(reminders);
+      const text=`Комуналка · нагадування\nЧас передати показники: ${labels.join(', ').slice(0,250)}.\nВідкрити показники або лист:\n${links}\nПісля передачі позначте її в застосунку.`;
       const status=await sendTg(env,telegram.chatId,text);metrics.push({operation:'telegram_reminder',status,durationMs:performance.now()-started});recorded=true;
       await ctx.storage.put('telegram',{...telegram,lastAttemptAt:+now,lastStatus:status,...(status>=200&&status<300?{lastDay:today}:{})});
       if(status<200||status>=300)retry=true;

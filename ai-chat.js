@@ -56,7 +56,7 @@ class KomunalkaAI {
   }
 
   _buildSystemPrompt(billContext) {
-    const base='Ти — універсальний AI-помічник у додатку "Комуналка". Відповідай українською на будь-які запитання: побут, навчання, технології, тексти та комунальні послуги. Будь конкретним і зрозумілим. Для питань про комуналку використовуй наведені нижче дані, якщо користувач їх дозволив. Не вигадуй відсутні дані та не стверджуй, що перевірив актуальну інформацію в інтернеті, коли пошуку немає.';
+    const base='Ти — універсальний AI-помічник у застосунку «Комуналка». Відповідай на будь-які запитання: про побут, навчання, програмування, творчість, тексти та інші теми. Відповідай мовою запиту, типово українською. Починай із прямої відповіді, а за потреби додавай пояснення, приклад або послідовність дій. Добирай рівень деталей під запит. Якщо для відповіді бракує важливого факту, явно назви припущення або постав коротке уточнення. Не вигадуй факти чи джерела і не стверджуй, що перевірив інформацію в інтернеті без пошуку. Використовуй дані комуналки лише для запитів, яким ці дані потрібні.';
     if(billContext)return base+' Поясни різницю між нарахованими сумами двох місяців. Суми й зміни вже розраховано. Не перераховуй їх, не вигадуй відсутні значення й не приписуй точний внесок тарифу або споживання, якщо його не визначено. Дані порівняння: '+billContext;
     if(!this._usesContext())return base+' Комунальні дані не надано. За потреби попроси користувача увімкнути їх або ввести потрібні числа.';
     const recs=typeof records!=='undefined'&&Array.isArray(records)?records:[],addrs=typeof addresses!=='undefined'?addresses:[];
@@ -205,14 +205,16 @@ class KomunalkaAI {
   _emptyHTML() {
     const s = [
       { e:'📊', t:'Проаналізуй мої витрати' },
-      { e:'📈', t:'Порівняй з минулим місяцем' },
+      { e:'📖', t:'Поясни, як працює Wi‑Fi' },
+      { e:'✍️', t:'Допоможи скласти короткий лист' },
       { e:'💡', t:'Як зекономити на електриці?' },
+      { e:'📈', t:'Порівняй з минулим місяцем' },
       { e:'⚠️', t:'Є аномалії в моїх даних?' },
     ];
     return `<div class="ai-empty-state flex flex-col items-center py-6 px-4">
       <div class="w-16 h-16 bg-gradient-to-br from-violet-500 to-indigo-600 rounded-2xl flex items-center justify-center text-3xl mb-4 shadow-xl">🤖</div>
       <p class="text-base font-black text-slate-900 dark:text-white mb-1">AI-помічник</p>
-      <p class="text-xs text-slate-400 text-center mb-5">Відповідаю на загальні питання й допомагаю з комунальними</p>
+      <p class="text-xs text-slate-400 text-center mb-5">Запитай про будь-яку тему або попроси пояснити витрати</p>
       <div class="grid grid-cols-2 gap-2 w-full">
         ${s.map(x=>`<button class="ai-suggestion text-left bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 active:scale-[0.97] transition-transform" data-text="${x.t}"><span class="text-base">${x.e}</span><p class="text-[10px] font-bold text-slate-600 dark:text-slate-300 mt-1 leading-tight">${x.t}</p></button>`).join('')}
       </div>

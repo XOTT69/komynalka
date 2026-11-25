@@ -86,5 +86,15 @@
     const delta=after-before;
     return {before,after,delta,rows,residual:delta-rows.reduce((sum,row)=>sum+(row.delta??0),0)};
   }
-  global.KomunalkaInsights=Object.freeze({usage,compare,billComparison});
+  function comparisonForMonth(records,month){
+    const current=records.filter(record=>record.month===month);
+    if(current.length!==1)return null;
+    const previousMonth=records.reduce((nearest,record)=>
+      /^\d{4}-(0[1-9]|1[0-2])$/.test(record.month)&&record.month<month&&record.month>nearest?record.month:nearest,'');
+    const previous=records.filter(record=>record.month===previousMonth);
+    if(previous.length!==1)return null;
+    const comparison=billComparison(previous[0],current[0]);
+    return comparison?{comparison,current:current[0],previous:previous[0]}:null;
+  }
+  global.KomunalkaInsights=Object.freeze({usage,compare,billComparison,comparisonForMonth});
 })(globalThis);

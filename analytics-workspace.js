@@ -146,10 +146,14 @@ window.addEventListener('resize',()=>{
   if(chartState&&$('tabAnalytics').classList.contains('tab-active'))renderAnalyticsChart(...chartState);
 });
 
-function renderAnalytics() {
+function renderAnalytics(comparisonPair) {
   const owner=ownerKey();
   if(owner!==viewOwner){viewOwner=owner;selectedId=baseId=chartId='';}
   monthEntries=periodEntries();
+  if(comparisonPair&&entry(comparisonPair.current)&&entry(comparisonPair.previous)){
+    selectedId=comparisonPair.current;
+    baseId=comparisonPair.previous;
+  }
   renderPeriods();
   const sf = new SmartForecast(records);
   const now = new Date();
@@ -296,5 +300,14 @@ function renderAnalyticsChart(curMonth, prediction, nextDate) {
 
 }
 
-window.KomunalkaAnalytics=Object.freeze({render:renderAnalytics});
+function openComparison(current,previous){
+  renderAnalytics({current:String(current),previous:String(previous)});
+  const title=$('billComparisonTitle');
+  requestAnimationFrame(()=>{
+    if(!$('tabAnalytics').classList.contains('tab-active'))return;
+    title.scrollIntoView?.({block:'start',behavior:'instant'});
+    title.focus({preventScroll:true});
+  });
+}
+window.KomunalkaAnalytics=Object.freeze({render:renderAnalytics,openComparison});
 })();

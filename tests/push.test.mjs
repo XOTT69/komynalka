@@ -6,7 +6,12 @@ const env={VAPID_PUBLIC_KEY:vapid.public,VAPID_PRIVATE_KEY:vapid.private,VAPID_S
 test('reminders target due addresses in Push and Telegram without exposing readings',async()=>{
  const f=fixture(),now=new Date('2026-09-01T06:00Z');f.data.get('account').value.addresses.push({id:'other & address',prefs:{remindersEnabled:true,showWater:true,showElectro:false,showGas:false}});f.data.set('telegram',{chatId:'test-chat'});
  let payload,text;await deliverReminders(f.ctx,{...env,TG_BOT_TOKEN:'test-only'},async(_env,_sub,message)=>{payload=message;return 201;},now,async(_env,_chat,message)=>{text=message;return 200;});
- assert.equal(payload.addressId,'a');assert.ok(text.includes('?address=a#calc'));assert.ok(text.includes('?address=other%20%26%20address#calc'));assert.equal(text.includes('paidAmount'),false);
+ assert.equal(payload.addressId,'a');
+ assert.deepEqual(payload.reminder,{id:'water',cycle:'2026-09'});
+ const urls=text.match(/https:\/\/[^\s]+/g).map(value=>new URL(value));
+ assert.deepEqual(urls.map(url=>url.searchParams.get('address')),['a','other & address']);
+ assert.ok(urls.every(url=>url.origin==='https://mykomunalka.pp.ua'&&url.hash==='#calc'&&url.searchParams.get('reminder')==='water'&&url.searchParams.get('month')==='2026-09'));
+ assert.equal(text.includes('paidAmount'),false);
 });
 function fixture(){const data=new Map([['push',{subscriptions:[{subscription}]}],['account',{value:{addresses:[{id:'a',prefs:{remindersEnabled:true,showWater:true,showElectro:false,showGas:false}}]}}]]);const ctx={storage:{get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},setAlarm:async t=>data.set('alarm',t),deleteAlarm:async()=>data.delete('alarm')}};return{ctx,data};}
 test('background delivery is daily, retries errors, and removes expired subscriptions',async()=>{const {ctx,data}=fixture();const now=new Date('2026-09-01T06:00Z');let calls=0;const send=async()=>{calls++;return 201;};await deliverReminders(ctx,env,send,now);await deliverReminders(ctx,env,send,now);assert.equal(calls,1);assert.equal(data.get('push').subscriptions[0].lastDay,'2026-09-01');assert.equal(data.get('push').subscriptions[0].lastAttemptAt,+now);assert.equal(data.get('push').subscriptions[0].lastStatus,201);const f=fixture();await deliverReminders(f.ctx,env,async()=>503,now);assert.equal(f.data.get('push').subscriptions[0].lastDay,undefined);assert.equal(f.data.get('push').subscriptions[0].lastStatus,503);assert.equal(f.data.get('alarm'),+now+1800000);await deliverReminders(f.ctx,env,async()=>410,now);assert.equal(f.data.get('push').subscriptions.length,0);assert.equal(f.data.has('alarm'),false);});

@@ -962,14 +962,24 @@ function switchTab(tabId, index) {
 function launchTabFromLocation(){
   if(isGuest||!activeStore)return;
   const launchUrl=new URL(window.location.href),requestedAddress=launchUrl.searchParams.get('address');
+  const reminder=launchUrl.searchParams.get('reminder'),period=launchUrl.searchParams.get('month');
+  const direct=requestedAddress!==null&&launchUrl.hash==='#calc'&&reminder&&/^\d{4}-(0[1-9]|1[0-2])$/.test(period||'');
   if(requestedAddress!==null){
+    if(!saveDraft())return;
     // Consume only after login, and only once. A later refresh must respect the
     // address chosen in the app, not silently restore an old reminder link.
-    launchUrl.searchParams.delete('address');window.history.replaceState(null,'',launchUrl);
+    for(const key of ['address','reminder','month'])launchUrl.searchParams.delete(key);
+    if(direct)launchUrl.hash='';
+    window.history.replaceState(null,'',launchUrl);
     const address=addresses.find(item=>String(item.id)===requestedAddress&&!item.archivedAt);
     if(!address){showToast('Адреса з нагадування недоступна в цьому акаунті','⚠️');return;}
-    if(String(currentAddressId)!==String(address.id)&&!selectAddress(address.id))return;
+    if(String(currentAddressId)!==String(address.id)){
+      if(!selectAddress(address.id))return;
+      // A pending sync can reapply the cached address while the letter module loads.
+      if(direct&&!saveToLocal())return;
+    }
   }
+  if(direct){openReminderTask(reminder,period);return;}
   if(window.location.hash==='#calc'&&!isGuest){
     const due=requestedAddress===null?[]:KomunalkaMonth.reminders(currentAddressSnapshot(),activeSettings)
       .filter(item=>item.available&&!item.done&&providerReadingFields[item.id]);
@@ -989,6 +999,17 @@ $('btnTabAnalytics')?.addEventListener('click', ()=>switchTab('tabAnalytics',3))
 $('btnTabSettings')?.addEventListener('click',  ()=>switchTab('tabSettings',4));
 $('dashAddBtn')?.addEventListener('click',runDashboardAction);
 $('overviewAnalyticsLink')?.addEventListener('click',()=>switchTab('tabAnalytics',3));
+$('dashBillChange')?.addEventListener('click',async()=>{
+  const pair=KomunalkaInsights.comparisonForMonth(records,getMonthKey());
+  if(!pair)return;
+  const owner=sessionLogin,address=currentAddressId;
+  switchTab('tabAnalytics',3);
+  try{
+    await loadOptionalModule('analytics');
+    if(owner!==sessionLogin||address!==currentAddressId||!$('tabAnalytics').classList.contains('tab-active'))return;
+    window.KomunalkaAnalytics.openComparison(pair.current.id,pair.previous.id);
+  }catch{showToast('Не вдалося відкрити порівняння','⚠️');}
+});
 $('dashDebtCard')?.addEventListener('click',()=>{
   if($('searchRecords'))$('searchRecords').value='';
   if($('sortSelect'))$('sortSelect').value='date-desc';
@@ -1154,6 +1175,17 @@ function openMonthlyEntry(field,month=getMonthKey()){
   $('monthInput').value=month;switchTab('tabCalc',1);
   const target=$(field||'monthInput');const detail=target?.closest('.meter-details');if(detail)detail.open=true;target?.scrollIntoView?.({block:'center',behavior:'smooth'});target?.focus({preventScroll:true});
 }
+function openReminderTask(id,month){
+  const address=currentAddressSnapshot();
+  const scheduled=KomunalkaReminders.schedule(address,activeSettings).find(item=>String(item.id)===id);
+  const services=scheduled?.active&&scheduled.enabled!==false
+    ?KomunalkaProviders.services(address).filter(service=>service.meter&&(service.id===id||(id==='water'&&service.id==='hotWater')))
+    :[];
+  if(KomunalkaProviders.periodRecords(address,month).length>1){openProviderHistory(month);return;}
+  const ready=providerMailServices(address,month).find(service=>services.some(target=>target.id===service.id));
+  if(ready){openProviderEmail(ready.id,month);return;}
+  openMonthlyEntry(providerReadingFields[services[0]?.id],month);
+}
 function renderMonthlyTasks(){
   const target=$('monthlyTasksList');if(!target)return;
   const month=getMonthKey(),address=currentAddressSnapshot(),input=KomunalkaMonth.readings(address,month),reminders=KomunalkaMonth.reminders(address,activeSettings),rec=input.record;
@@ -1295,6 +1327,7 @@ function renderDashboard() {
   if($('dashMonthLabel')) $('dashMonthLabel').textContent=new Date(curMonth+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'});
   const streak=getStreak(records); if($('streakValue')) $('streakValue').textContent=streak; renderStreakDots(streak);
   const curRec=records.find(r=>r.month===curMonth);
+  renderDashboardBillChange(curMonth);
   if($('dashCurrentMonth'))$('dashCurrentMonth').textContent=curRec?fmt.format(curRec.total)+' ₴':'—';
   if($('dashBalance'))$('dashBalance').textContent=curRec?fmt.format(getOutstandingAmount(curRec))+' ₴':'—';
   if($('dashPaid'))$('dashPaid').textContent=curRec?fmt.format(getPaidAmount(curRec))+' ₴':'—';
@@ -1312,6 +1345,20 @@ function renderDashboard() {
   renderDashCanvasChart(); renderBudgetProgress(curRec); renderDonutChart(curRec); renderSmartInsight(curRec,curMonth); renderMonthMiniWidget(curRec,curMonth); renderAchievements(); renderTips();
   const unlocked=getUnlockedAchievements().length; if($('achCounter'))$('achCounter').textContent=`${unlocked}/${ACHIEVEMENTS.length}`;
   checkReminders();
+}
+
+function renderDashboardBillChange(month){
+  const button=$('dashBillChange');
+  if(!button)return;
+  const pair=KomunalkaInsights.comparisonForMonth(records,month);
+  button.hidden=!pair;
+  if(!pair)return;
+  const {comparison,previous}=pair;
+  const baseline=new Date(previous.month+'-01T12:00:00').toLocaleDateString('uk-UA',{month:'long',year:'numeric'});
+  const change=comparison.delta===0?'Сума без змін':`На ${fmt.format(Math.abs(comparison.delta)/100)} ₴ ${comparison.delta>0?'більше':'менше'}`;
+  $('dashBillChangeTitle').textContent=change+(comparison.delta===0?', як і за ':', ніж за ')+baseline;
+  const driver=comparison.rows.find(row=>row.delta);
+  $('dashBillChangeDetail').textContent=driver?'Найбільша зміна · '+driver.label:'Переглянути розбивку';
 }
 
 function getNextDeadlineLabel(){

@@ -14,10 +14,15 @@ test('legacy AI history is migrated once and never copied into a second account'
 });
 
 test('AI system prompt allows general questions while retaining utility context',()=>{
-  assert.match(source,/універсальний AI-помічник/);
-  assert.match(source,/на будь-які запитання/);
-  assert.match(source,/Для питань про комуналку використовуй наведені нижче дані/);
-  assert.doesNotMatch(source,/Якщо питання не про комуналку — поверни до теми/);
+  const {ai,close}=chatPage();
+  try{
+    const prompt=ai._buildSystemPrompt();
+    assert.match(prompt,/будь-які запитання/);
+    assert.match(prompt,/мовою запиту/);
+    assert.match(prompt,/прямої відповіді/);
+    assert.match(prompt,/Комунальні дані не надано/);
+    assert.match(ai._buildSystemPrompt('Дані тестового рахунку'),/Поясни різницю.*Дані тестового рахунку/);
+  }finally{close();}
 });
 
 function chatPage(){

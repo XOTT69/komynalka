@@ -27,3 +27,21 @@ test('address-aware push routes stay on the app origin and ignore supplied URLs'
  handlers.notificationclick({action:'readings',notification:{close(){},data:notifications[0].data},waitUntil:p=>waited=p});await waited;
  const target=new URL(opened[0],'https://mykomunalka.pp.ua/');assert.equal(target.origin,'https://mykomunalka.pp.ua');assert.equal(target.pathname,'/index.html');assert.equal(target.searchParams.get('address'),addressId);assert.equal(target.hash,'#calc');
 });
+
+test('tapping a current push carries the exact service and saved cycle, including while the admin tab is open',async()=>{
+ const notifications=[],opened=[];
+ const administrator={url:'https://komynalka.vercel.app/admin.html',navigate:async()=>assert.fail('Admin cannot be reused')};
+ let waited;
+ const handlers={};
+ const ctx={URL,self:{location:{origin:'https://komynalka.vercel.app'},addEventListener:(name,fn)=>handlers[name]=fn,
+   registration:{showNotification:async(_title,options)=>notifications.push(options)},
+   clients:{matchAll:async()=>[administrator],openWindow:async target=>opened.push(target)}}};
+ vm.runInNewContext(source,ctx);
+ handlers.push({data:{json:()=>({addressId:'home',reminder:{id:'electro',cycle:'2026-12'}})},waitUntil:p=>waited=p});
+ await waited;
+ for(const action of ['', 'reminders']){
+   handlers.notificationclick({action,notification:{close(){},data:notifications[0].data},waitUntil:p=>waited=p});
+   await waited;
+ }
+ assert.deepEqual(opened,['./index.html?address=home&reminder=electro&month=2026-12#calc','./index.html?address=home#reminders']);
+});

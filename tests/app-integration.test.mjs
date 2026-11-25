@@ -15,6 +15,34 @@ test('reminder link selects only an owned active address and is consumed once',a
  try{await p.w.performLogin('anna',password,false);assert.equal(p.w.document.getElementById('currentAddressDisplay').textContent,'Офіс');assert.equal(p.w.location.search,'');assert.equal(p.w.document.querySelector('.tab-active').id,'tabCalc');p.w.selectAddress('default');assert.notEqual(p.w.document.getElementById('currentAddressDisplay').textContent,'Офіс');assert.deepEqual(p.errors,[]);}finally{p.close();}
  const other=await page(env,{},false,'/index.html?address=not-my-address#calc');try{await other.w.performLogin('anna',password,false);assert.notEqual(other.w.document.getElementById('currentAddressDisplay').textContent,'Офіс');assert.equal(other.w.location.search,'');assert.deepEqual(other.errors,[]);}finally{other.close();}
 });
+test('targeted reminders choose a saved letter or the exact service field and keep account history',async()=>{
+ const legacy=legacyAccount(hash),[home]=legacy.addresses;
+ home.records[0]._filled={water:true};
+ home.records[0].wPrev=267;
+ home.records[0].wCur=280;
+ legacy.accountSettings={...legacy.accountSettings,providerCards:{'address:home':{'service:water':{email:'water@example.org'}}}};
+ const office={...structuredClone(home),id:'office',name:'Офіс',prefs:{...home.prefs,showGas:true},records:[]};
+ legacy.addresses.push(office);
+ const {env}=environment({anna:legacy});
+ const p=await page(env,{},false,'/index.html?address=home&reminder=water&month=2026-08#calc');
+ try{
+  await p.w.performLogin('anna',password,false);
+  const d=p.w.document;
+  assert.ok(d.getElementById('providerEmailDialog').hasAttribute('open'));
+  assert.match(d.getElementById('providerEmailBodyText').value,/280.*267.*13/);
+  assert.equal(p.w.location.search+p.w.location.hash,'');
+  d.getElementById('providerEmailClose').click();
+  p.w.history.replaceState(null,'','/index.html?address=office&reminder=gas&month=2026-07#calc');
+  p.w.launchTabFromLocation();
+  assert.equal(d.getElementById('currentAddressDisplay').textContent,'Офіс');
+  assert.equal(d.getElementById('monthInput').value,'2026-07');
+  assert.equal(d.activeElement.id,'gCur');
+  assert.equal(p.w.location.search+p.w.location.hash,'');
+  const stored=JSON.parse(p.storage()['komynalka_account_v1:anna']).local;
+  assert.deepEqual(stored.addresses.map(address=>address.records),[home.records,[]]);
+  assert.deepEqual(p.errors,[]);
+ }finally{p.close();}
+});
 async function page(env,stored={},offline=false,suffix="",fetchFault=null,googleSetup=null){
   const errors=[],navigations=[];const console=new VirtualConsole();console.on('jsdomError',e=>{if(e.message.includes('navigation'))navigations.push(e.message);else errors.push(e.message);});
   const dom=new JSDOM(html,{url:'https://komynalka.vercel.app'+suffix,runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:console});const w=dom.window;

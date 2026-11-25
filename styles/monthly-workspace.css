@@ -220,3 +220,25 @@
 @media (max-width: 340px) {
   #bottomNav .nav-btn span:not(#debtBadge) { font-size: .65rem !important; }
 }
+
+.dash-bill-change {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-soft);
+  color: var(--ui-text);
+  text-align: start;
+}
+.dash-bill-change[hidden] { display: none; }
+.dash-bill-change strong, .dash-bill-change small { display: block; }
+.dash-bill-change strong { font-size: .84rem; font-weight: 720; }
+.dash-bill-change small { margin-top: 2px; font-size: .75rem; color: var(--ui-muted); }
+.dash-bill-change i { flex-shrink: 0; color: var(--brand); font-size: .75rem; }
+#billComparisonTitle { scroll-margin-top: 12px; }

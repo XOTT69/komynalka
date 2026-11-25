@@ -206,6 +206,10 @@
         <div><p class="summary-label">Нараховано</p><p id="dashCurrentMonth">—</p></div>
         <div><p class="summary-label">Сплачено</p><p id="dashPaid">—</p></div>
       </div>
+      <button type="button" id="dashBillChange" class="dash-bill-change" hidden>
+        <span><strong id="dashBillChangeTitle"></strong><small id="dashBillChangeDetail"></small></span>
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </button>
     </section>
     <section id="monthlyTasks" class="monthly-tasks" aria-labelledby="monthlyTasksTitle">
       <div class="section-heading"><h3 id="monthlyTasksTitle">Справи місяця</h3><span id="monthlyTasksCount" class="sr-only"></span></div>
@@ -584,7 +588,7 @@
 <div id="tabAnalytics" class="tab-hidden space-y-4 pt-2"><div class="page-heading"><h2>Аналітика</h2><p>Витрати й споживання</p></div>
   <div id="analyticsCard">
   <section class="analytics-forecast" id="billComparisonCard" aria-labelledby="billComparisonTitle">
-    <h3 id="billComparisonTitle">Чому рахунок змінився?</h3>
+    <h3 id="billComparisonTitle" tabindex="-1">Чому рахунок змінився?</h3>
     <div class="bill-periods">
       <label>Місяць <select id="billSelectedPeriod"></select></label>
       <label>Порівняти з <select id="billBasePeriod"></select></label>
