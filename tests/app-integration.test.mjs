@@ -631,3 +631,21 @@ test('overview distinguishes missing, zero, partial and settled charges without 
     }
   } finally {p.close();}
 });
+
+test('entry shortcut focuses mistakes before blank readings and reopens a folded meter',async()=>{
+  const {env}=environment({anna:legacyAccount(hash)}),p=await page(env);
+  try {
+    await p.w.performLogin('anna',password,false);
+    p.w.editRecordById(42);
+    const d=p.w.document,el=id=>d.getElementById(id);
+    for(const value of ['1','']){
+      el('wCur').value=value;
+      p.w.calculatePreview();
+      el('blockWaterDetails').open=false;
+      el('entryJump').click();
+      assert.equal(el('blockWaterDetails').open,true);
+      assert.equal(d.activeElement.id,'wCur');
+      assert.equal(el('wCur').value,value);
+    }
+  } finally {p.close();}
+});

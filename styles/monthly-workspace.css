@@ -457,3 +457,28 @@
 @media (prefers-reduced-motion: reduce) {
   #bottomNav .nav-btn, #tabDashboard button { transition: none; }
 }
+
+.entry-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 10px;
+  border-top: 1px solid var(--ui-line);
+  padding-top: 10px;
+  color: var(--ui-muted);
+  font-size: .8rem;
+}
+#entryJump {
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--brand-light);
+  color: var(--brand);
+  border-radius: 12px;
+  font-weight: 650;
+}
+#tabCalc .meter-card:focus-within { outline: 2px solid var(--brand-border); }
+#tabCalc .meter-readings input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+#tabCalc .meter-readings input[aria-invalid="true"] { border-color: var(--ui-danger) !important; }
+#tabCalc .meter-entry-status.complete { color: var(--ui-success); background: var(--ui-success-soft); }
