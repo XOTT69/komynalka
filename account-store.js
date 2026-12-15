@@ -1,3 +1,4 @@
+import {familyAction} from './family-access.js';
 import {Buffer} from 'node:buffer';
 import {timingSafeEqual} from 'node:crypto';
 import {metricsAction,pruneMetrics} from './service-metrics.js';
@@ -98,6 +99,13 @@ export class AccountStore {
         return Response.json({error:'INVALID_ACTION'},{status:400});
       }
       let state=await this.ctx.storage.get('account');
+      let payment;
+      if(action==='family-remote'){
+        const result=await familyAction(this.ctx.storage,state,body);
+        if(result instanceof Response)return result;
+        payment=result;
+        Object.assign(body,{login:state.login,expectedRevision:state.revision,value:payment.value});
+      }
       if(!state){
         const raw=await this.env.KV.get(body.login);
         let value=null;
@@ -107,6 +115,7 @@ export class AccountStore {
       }
       if(state.login!==body.login)return Response.json({error:'ACCOUNT_MISMATCH'},{status:403});
       if(state.value&&(await this.ctx.storage.get('directory-revision'))!==state.revision){await this.ctx.storage.put('directory-pending',accountSummary(state));await this.flushDirectory();}
+      if(action==='family')return familyAction(this.ctx.storage,state,body);
       if(action==='recovery-create'){
         if(state.deleted||!state.value||body.expectedRevision!==state.revision)return Response.json({error:'CONFLICT'},{status:409});
         if(body.tokenHash){
@@ -256,7 +265,7 @@ export class AccountStore {
       if(body.action==='restore-snapshot'){
         const snapshot=body.snapshot;
         if(snapshot?.login!==body.login||snapshot.account?.login!==body.login||!Number.isInteger(snapshot.account.revision)||!(Array.isArray(snapshot.account.value?.addresses)||Array.isArray(snapshot.account.value?.records)))return Response.json({error:'INVALID_SNAPSHOT'},{status:400});
-        await this.ctx.storage.put({account:snapshot.account,push:snapshot.push||{subscriptions:[]},telegram:snapshot.telegram||{},shares:snapshot.shares||[],sessions:[],...(snapshot.revokedShares||{}),'recovery-hash':/^[a-f0-9]{64}$/.test(snapshot.recoveryHash||'')?snapshot.recoveryHash:null});
+        await this.ctx.storage.delete('family');await this.ctx.storage.put({account:snapshot.account,push:snapshot.push||{subscriptions:[]},telegram:snapshot.telegram||{},shares:snapshot.shares||[],sessions:[],...(snapshot.revokedShares||{}),'recovery-hash':/^[a-f0-9]{64}$/.test(snapshot.recoveryHash||'')?snapshot.recoveryHash:null});
         await this.ctx.storage.delete('previous');await this.ctx.storage.delete('legacy-original');
         if(snapshot.push?.subscriptions?.length||snapshot.telegram?.chatId)await this.ctx.storage.setAlarm(Date.now()+60000);else await this.ctx.storage.deleteAlarm();
         await this.env.KV.put(`account-index:${encodeURIComponent(body.login)}`,JSON.stringify({login:body.login}));
@@ -264,7 +273,7 @@ export class AccountStore {
         return Response.json({success:true,revision:snapshot.account.revision});
       }
       if(body.action==='read')return Response.json({value:state.deleted?null:state.value,revision:state.revision});
-      if(action==='write'||action==='recovery-reset'){
+      if(payment||action==='write'||action==='recovery-reset'){
         const recovery=action==='recovery-reset';
         const receipt=body.mutationId&&state.receipts.find(item=>item.id===body.mutationId);
         if(receipt)return Response.json(receipt.fingerprint===body.fingerprint?{success:true,revision:receipt.revision}:{error:'MUTATION_ID_REUSED'},{status:receipt.fingerprint===body.fingerprint?200:409});
@@ -279,8 +288,10 @@ export class AccountStore {
         }
         const next={...state,value,revision};
         if(body.mutationId)next.receipts=[...state.receipts,{id:body.mutationId,fingerprint:body.fingerprint,revision}].slice(-1000);
+        const family=payment?.family||await this.ctx.storage.get('family');
+        if(family)family.grants=family.grants.filter(g=>value.addresses?.some(a=>!a.archivedAt&&String(a.id)===String(g.addressId)));
         // Keep the immediately preceding version for operational recovery.
-        await this.ctx.storage.put({'previous':state,'account':next,'directory-pending':accountSummary(next),...(recovery?{'recovery-hash':null,sessions:[]}:{})});
+        await this.ctx.storage.put({...(family?{family}:{}),'previous':state,'account':next,'directory-pending':accountSummary(next),...(recovery?{'recovery-hash':null,sessions:[]}:{})});
         await this.flushDirectory();
         // KV is a compatibility mirror. It is never the authority after import.
         try{await this.env.KV.put(body.login,JSON.stringify({...value,_revision:revision}));}catch{console.error('Account KV mirror failed');}
@@ -294,7 +305,7 @@ export class AccountStore {
         await this.env.KV.delete(body.login);
         await this.ctx.storage.put('delete-cleanup',[...new Set([...(await this.ctx.storage.get('delete-cleanup')||[]),...(body.cleanupKeys||[])])]);
         const tombstone={login:body.login,value:null,deleted:true,revision:state.revision+1,receipts:[]};
-        await this.ctx.storage.put({'account':tombstone,'directory-pending':accountSummary(tombstone),'recovery-hash':null});
+        await this.ctx.storage.delete('family');await this.ctx.storage.put({'account':tombstone,'directory-pending':accountSummary(tombstone),'recovery-hash':null});
         await this.ctx.storage.delete('previous');await this.ctx.storage.delete('legacy-original');
         await this.ctx.storage.deleteAlarm();await this.ctx.storage.put('push',{subscriptions:[]});await this.ctx.storage.delete('telegram');await this.ctx.storage.put('sessions',[]);await this.ctx.storage.put('shares',[]);
         const result=await this.cleanupDeleted();await this.flushDirectory();return result;

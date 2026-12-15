@@ -1,3 +1,4 @@
+import {familyRequest} from './family-access.js';
 import {adminTotpCounter,decodeAdminTotpSecret} from './admin-totp.js';
 import {metricOperation,recordMetrics} from './service-metrics.js';
 import {accountSummary} from './admin-directory.js';
@@ -228,6 +229,7 @@ const handler = {
     const fp    = (req.headers.get('X-Device-FP') || 'unknown').slice(0, 64);
     try {
       if(url.pathname==='/telegram'){observation.operation='telegram_webhook';return req.method==='POST'?await handleTelegramWebhook(req,env,accountRequest):err('Method not allowed',405);}
+      if(url.searchParams.has('family-config'))return ok({familyVersion:env.ACCOUNT_STORE?1:0});
       if(url.searchParams.has('push-config'))return ok({success:true,enabled:Boolean(env.ACCOUNT_STORE)&&pushConfigured(env),publicKey:env.ACCOUNT_STORE&&pushConfigured(env)?env.VAPID_PUBLIC_KEY:null});
       if(url.searchParams.has('health'))return ok({success:true,version:WORKER_VERSION,syncProtocol:env.ACCOUNT_STORE?2:0,readOnly:env.MAINTENANCE_MODE==='read-only'});
       // Старий спосіб авторизації лишається сумісним, але без необмеженого підбору.
@@ -341,6 +343,15 @@ async function doPost(req, env, ip, fp, observation) {
   }
 
   switch (action) {
+    case 'family':{
+      try{
+        const result=await familyRequest(env,login,body,accountRequest);
+        return result.error?err(result.error,result.error==='CONFLICT'?409:403):ok(result);
+      }catch(error){
+        if(error.message.startsWith('FAMILY_'))return err(error.message,error.status||400);
+        throw error;
+      }
+    }
     case 'telegram_status':{
       if(!env.TG_BOT_TOKEN)return ok({success:true,available:false,connected:false});
       const {chatId,...status}=await accountRequest(env,login,{action:'telegram-status'});

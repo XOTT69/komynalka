@@ -644,3 +644,19 @@
   #settings-account .flex:has(> #displayNameInput) { flex-direction: column; }
   #addressModalContent { padding-inline: 14px; }
 }
+
+#familyContent,#familyContent section,#familyContent label{display:grid;gap:12px;min-width:0}
+#familyContent{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;font-size:14px}
+#familyContent .premium-card{padding:18px}
+#familyContent h4,#familyContent summary{font-size:16px;font-weight:800}
+#familyContent summary{cursor:pointer}
+#familyContent details[open]>*+*{margin-top:12px}
+#familyContent label{gap:6px;font-weight:600}
+#familyContent p{font-size:13px;line-height:1.5;opacity:.8}
+#familyContent :is(button,input,select){width:100%;min-width:0;border-radius:14px;padding:11px 13px;min-height:46px;border:1px solid #8594a755;background:#8195ad0d;color:inherit;font-size:16px}
+#familyContent button{font-weight:700;font-size:14px}
+#familyContent button.primary{background:#285bd7;color:white}
+#familyContent button.danger{color:#be314a;background:#e660750c}
+.dark #familyContent button.danger{color:#ff97a5}
+#familyContent button:disabled{opacity:.55}
+#familyContent .family-event{padding-top:10px;border-top:1px solid #8594a733}
