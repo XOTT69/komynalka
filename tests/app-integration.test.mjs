@@ -649,3 +649,26 @@ test('entry shortcut focuses mistakes before blank readings and reopens a folded
     }
   } finally {p.close();}
 });
+
+test('history totals cover all matches, respect search and reset without modifying records',async()=>{
+  const account=legacyAccount(hash),home=account.addresses[0],base=home.records[0];
+  home.records=Array.from({length:50},(_,i)=>({...base,id:'sum-'+i,month:'2020-01',note:i?'інше':'ремонт'}));
+  const {env}=environment({anna:account}),p=await page(env);
+  try{
+    await p.w.performLogin('anna',password,false);
+    const d=p.w.document,el=id=>d.getElementById(id);
+    const amount=id=>Number(el(id).textContent.replace(/[^0-9,]/g,'').replace(',','.'));
+    el('btnTabHistory').click();
+    assert.equal(amount('resultTotal'),7595);
+    assert.equal(amount('resultPaid'),2500);
+    assert.equal(amount('resultDue'),5095);
+    el('searchRecords').value='ремонт';
+    p.w.renderRecords();
+    assert.equal(amount('resultDue'),101.9);
+    d.querySelector('[data-filter="paid"]').click();
+    assert.equal(amount('resultTotal'),0);
+    el('resetHistory').click();
+    assert.equal(amount('resultDue'),5095);
+    assert.equal(el('resetHistory').hidden,true);
+  } finally {p.close();}
+});

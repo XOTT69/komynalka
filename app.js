@@ -1015,6 +1015,7 @@ $('dashDebtCard')?.addEventListener('click',()=>{
   if($('searchRecords'))$('searchRecords').value='';
   if($('sortSelect'))$('sortSelect').value='date-desc';
   $('filterPanel')?.classList.remove('hidden');
+  $('filterToggleBtn').setAttribute('aria-expanded','true');
   document.querySelector('#filterButtons [data-filter="unpaid"]')?.click();
   switchTab('tabHistory');
 });
@@ -2125,7 +2126,8 @@ function deleteRecordById(id){
 
 function renderRecords(){
   const list=$('recordsList');if(!list) return;
-  if(records.length===0){list.innerHTML=`<div class="text-center py-12"><i class="fa-solid fa-clock-rotate-left text-4xl text-slate-300 dark:text-slate-600 mb-4"></i><p class="text-slate-500 font-medium">Ще немає записів</p><p class="text-xs text-slate-400 mt-1">Додайте перший запис у вкладці "Показники"</p></div>`;if($('statsAvg'))$('statsAvg').innerText='0 ₴';if($('statsTotalPaid'))$('statsTotalPaid').innerText='0 ₴';if($('statsMin'))$('statsMin').innerText='0 ₴';if($('statsMax'))$('statsMax').innerText='0 ₴';if($('statsCount'))$('statsCount').innerText='0';renderHistoryChart([]);renderServiceChart();return;}
+  $('historyResults').hidden=!records.length;
+  if(records.length===0){list.innerHTML=`<div class="text-center py-12"><i class="fa-solid fa-clock-rotate-left text-4xl text-slate-300 dark:text-slate-600 mb-4"></i><p class="text-slate-500 font-medium">Ще немає записів</p><p class="text-xs text-slate-400 mt-1">Додайте перший запис у вкладці "Показники"</p></div>`;for(const id of ['statsAvg','statsTotalPaid','statsMin','statsMax'])$(id).innerText='0 ₴';$('statsCount').innerText='0';renderHistoryChart([]);renderServiceChart();return;}
   const totals=records.map(r=>r.total);
   if($('statsAvg'))      $('statsAvg').innerText      =fmt.format(totals.reduce((a,b)=>a+b,0)/totals.length)+' ₴';
   if($('statsTotalPaid'))$('statsTotalPaid').innerText=fmt.format(records.reduce((s,r)=>s+getPaidAmount(r),0))+' ₴';
@@ -2140,6 +2142,11 @@ function renderRecords(){
   if(currentFilter==='partial')sorted=sorted.filter(r=>getPaymentStatus(r)==='partial');
   const search=$('searchRecords')?.value?.trim().toLowerCase()||'';
   if(search)sorted=sorted.filter(r=>new Date(r.month+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'}).toLowerCase().includes(search)||r.month.includes(search)||String(r.note||'').toLowerCase().includes(search));
+  $('resultCount').textContent='Знайдено записів: '+sorted.length;
+  $('resetHistory').hidden=!search&&currentFilter==='all';
+  for(const [id,amount] of [['resultTotal',r=>r.total],['resultPaid',getPaidAmount],['resultDue',getOutstandingAmount]]){
+    $(id).textContent=fmt.format(sorted.reduce((s,r)=>s+Number(amount(r)),0))+' ₴';
+  }
   renderHistoryChart([...records].sort((a,b)=>new Date(a.month)-new Date(b.month)));
   renderServiceChart();
   list.innerHTML='';
@@ -2185,8 +2192,19 @@ async function shareRecordById(id){const rec=records.find(r=>String(r.id)===Stri
 
 // =================== FILTER & SEARCH ===================
 let searchDebounceTimer;
-$('filterToggleBtn')?.addEventListener('click',()=>$('filterPanel')?.classList.toggle('hidden'));
-$('filterButtons')?.addEventListener('click',(e)=>{const btn=e.target.closest('.filter-btn');if(!btn)return;currentFilter=btn.dataset.filter;document.querySelectorAll('.filter-btn').forEach(b=>{b.classList.remove('bg-brand','text-white');b.classList.add('bg-slate-100','dark:bg-[#2c2c2e]','text-slate-600','dark:text-slate-400');});btn.classList.remove('bg-slate-100','dark:bg-[#2c2c2e]','text-slate-600','dark:text-slate-400');btn.classList.add('bg-brand','text-white');renderRecords();});
+$('filterToggleBtn').onclick=()=> $('filterToggleBtn').setAttribute('aria-expanded',!$('filterPanel').classList.toggle('hidden'));
+$('resetHistory').onclick=()=>{
+  $('searchRecords').value='';
+  document.querySelector('#filterButtons [data-filter="all"]').click();
+  $('searchRecords').focus();
+};
+$('filterButtons').onclick=e=>{
+  const btn=e.target.closest('.filter-btn');
+  if(!btn)return;
+  currentFilter=btn.dataset.filter;
+  for(const b of $('filterButtons').querySelectorAll('button'))b.setAttribute('aria-pressed',b===btn);
+  renderRecords();
+};
 $('searchRecords')?.addEventListener('input',()=>{clearTimeout(searchDebounceTimer);searchDebounceTimer=setTimeout(renderRecords,200);});
 $('sortSelect')?.addEventListener('change',()=>renderRecords());
 

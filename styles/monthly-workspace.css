@@ -482,3 +482,25 @@
 #tabCalc .meter-readings input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 #tabCalc .meter-readings input[aria-invalid="true"] { border-color: var(--ui-danger) !important; }
 #tabCalc .meter-entry-status.complete { color: var(--ui-success); background: var(--ui-success-soft); }
+
+#filterButtons .filter-btn, #resetHistory {
+  min-height: 44px;
+  padding-inline: 10px;
+  font-size: .81rem;
+  font-weight: 650;
+  color: var(--brand);
+  border-radius: 12px;
+}
+#filterButtons .filter-btn { background: var(--ui-soft); color: var(--ui-text); }
+#filterButtons [aria-pressed="true"] { background: var(--action-bg); color: var(--action-text); }
+#historyResults {
+  border: 1px solid var(--ui-line);
+  border-radius: 18px;
+  padding: 12px 16px 16px;
+  background: var(--ui-surface);
+}
+#historyResults > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: .86rem; }
+#historyResults dl { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,5.6rem),1fr)); gap: 10px; }
+#historyResults dt { font-size: .77rem; color: var(--ui-muted); }
+#historyResults dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; font-weight: 700; overflow-wrap: anywhere; }
+#resultDue { color: var(--brand); }

@@ -331,15 +331,15 @@
 <!-- ═══ TAB: History ═══ -->
 <div id="tabHistory" class="tab-hidden space-y-3 pt-2">
 <div class="page-heading"><h2>Історія</h2><p>Нарахування та оплати</p></div><div class="premium-card p-4">
-    <div class="flex items-center gap-3 mb-3"><div class="relative flex-1"><i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i><input type="text" id="searchRecords" aria-label="Пошук записів" placeholder="Пошук..." class="premium-input w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-[#2c2c2e] border border-slate-200 dark:border-white/10 rounded-xl text-sm font-medium outline-none"></div><button id="filterToggleBtn" aria-label="Показати фільтри" class="px-4 py-3 bg-slate-50 dark:bg-[#2c2c2e] border border-slate-200 dark:border-white/10 rounded-xl text-sm font-medium hover:bg-slate-100 dark:hover:bg-white/10 transition-colors active:scale-95"><i class="fa-solid fa-filter"></i></button></div>
+    <div class="flex items-center gap-3 mb-3"><div class="relative flex-1"><i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i><input type="text" id="searchRecords" aria-label="Пошук записів" placeholder="Місяць, рік або нотатка" class="premium-input w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-[#2c2c2e] border border-slate-200 dark:border-white/10 rounded-xl text-sm font-medium outline-none"></div><button id="filterToggleBtn" aria-label="Фільтри та сортування" aria-controls="filterPanel" aria-expanded="false" class="px-4 py-3 bg-slate-50 dark:bg-[#2c2c2e] border border-slate-200 dark:border-white/10 rounded-xl text-sm font-medium hover:bg-slate-100 dark:hover:bg-white/10 transition-colors active:scale-95"><i class="fa-solid fa-filter"></i></button></div>
         <div id="filterPanel" class="hidden space-y-3 pt-3 border-t border-slate-100 dark:border-white/5">
       <div class="flex items-center justify-between">
         <span class="text-sm font-medium text-slate-800 dark:text-slate-200">Статус:</span>
         <div class="flex gap-2" id="filterButtons">
-          <button data-filter="all" class="filter-btn active px-3 py-1.5 bg-brand text-white text-xs font-bold rounded-lg transition-all active:scale-95">Всі</button>
-          <button data-filter="unpaid" class="filter-btn px-3 py-1.5 bg-slate-100 dark:bg-[#2c2c2e] text-slate-600 dark:text-slate-400 text-xs font-bold rounded-lg transition-all active:scale-95">Борг</button>
-          <button data-filter="paid" class="filter-btn px-3 py-1.5 bg-slate-100 dark:bg-[#2c2c2e] text-slate-600 dark:text-slate-400 text-xs font-bold rounded-lg transition-all active:scale-95">Сплачено</button>
-        <button type="button" data-filter="partial" class="filter-btn px-3 py-1.5 bg-slate-100 dark:bg-[#2c2c2e] text-slate-600 dark:text-slate-400 text-xs font-bold rounded-lg">Частково</button></div>
+          <button data-filter="all" aria-pressed="true" class="filter-btn">Всі</button>
+          <button data-filter="unpaid" aria-pressed="false" class="filter-btn">Борг</button>
+          <button data-filter="paid" aria-pressed="false" class="filter-btn">Сплачено</button>
+        <button type="button" data-filter="partial" aria-pressed="false" class="filter-btn">Частково</button></div>
       </div>
       <div class="flex items-center justify-between">
         <span class="text-sm font-medium">Сорт.:</span>
@@ -353,9 +353,17 @@
     </div>
   </div>
 
+<section id="historyResults" aria-label="Підсумок вибірки" hidden>
+  <div><strong id="resultCount" role="status"></strong><button id="resetHistory" type="button">Скинути фільтри</button></div>
+  <dl>
+    <div><dt>Нараховано</dt><dd id="resultTotal"></dd></div>
+    <div><dt>Сплачено</dt><dd id="resultPaid"></dd></div>
+    <div><dt>Залишок</dt><dd id="resultDue"></dd></div>
+  </dl>
+</section>
 <div id="recordsList" class="space-y-4 pb-2"></div>
-<details id="historyDetails" class="premium-card history-detail"><summary>Статистика та графіки</summary><div class="premium-card p-6">
-    <div class="flex justify-between items-end mb-6"><div><p class="text-[9px] font-bold uppercase tracking-[0.15em] text-slate-400 mb-1">Середній</p><h3 class="font-black text-2xl text-slate-900 dark:text-white" id="statsAvg">0 ₴</h3></div><div class="text-right"><p class="text-[9px] font-bold uppercase tracking-[0.15em] text-slate-400 mb-1">Всього</p><h3 class="font-black text-lg text-brand" id="statsTotalPaid">0 ₴</h3></div></div>
+<details id="historyDetails" class="premium-card history-detail"><summary>Статистика за весь період</summary><div class="premium-card p-6">
+    <div class="flex justify-between items-end mb-6"><div><p class="text-[9px] font-bold uppercase tracking-[0.15em] text-slate-400 mb-1">Середній</p><h3 class="font-black text-2xl text-slate-900 dark:text-white" id="statsAvg">0 ₴</h3></div><div class="text-right"><p class="text-[9px] font-bold uppercase tracking-[0.15em] text-slate-400 mb-1">Сплачено</p><h3 class="font-black text-lg text-brand" id="statsTotalPaid">0 ₴</h3></div></div>
     <div class="grid grid-cols-3 gap-3 mb-6"><div class="bg-slate-50 dark:bg-black/40 p-3 rounded-xl text-center"><p class="text-[8px] font-bold text-slate-400 uppercase mb-1">Мін.</p><p class="font-black text-sm text-slate-900 dark:text-white" id="statsMin">0 ₴</p></div><div class="bg-slate-50 dark:bg-black/40 p-3 rounded-xl text-center"><p class="text-[8px] font-bold text-slate-400 uppercase mb-1">Макс.</p><p class="font-black text-sm text-slate-900 dark:text-white" id="statsMax">0 ₴</p></div><div class="bg-slate-50 dark:bg-black/40 p-3 rounded-xl text-center"><p class="text-[8px] font-bold text-slate-400 uppercase mb-1">Записів</p><p class="font-black text-sm text-slate-900 dark:text-white" id="statsCount">0</p></div></div>
     <div class="relative h-44 w-full"><canvas id="historyChartCanvas" class="w-full h-full"></canvas></div>
     <div class="mt-5 pt-5 border-t border-slate-100 dark:border-white/5"><div class="flex items-center justify-between mb-4"><span class="text-[9px] font-bold uppercase tracking-[0.15em] text-slate-400">По послугах</span><select id="serviceChartSelect" aria-label="Послуга для графіка" class="bg-slate-50 dark:bg-[#2c2c2e] border border-slate-200 dark:border-white/10 rounded-lg px-3 py-1.5 text-[11px] font-bold outline-none"></select></div><canvas id="serviceChartCanvas" class="w-full h-28"></canvas><div id="serviceChartSummary" class="flex justify-between items-center mt-3 text-[10px] font-bold text-slate-500"></div></div>
