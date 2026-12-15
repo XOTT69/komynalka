@@ -34,11 +34,13 @@ const home=addresses=>addresses.find(address=>address.id==='demo-home');
       if(await control.isChecked()!==enabled)await page.locator('label:has(#prefElectroTwoZone)').click();
       assert.equal(await control.isChecked(),enabled);
       assert.equal(await page.locator('#prefElectroTwoZoneStatus').textContent(),enabled?'Увімкнено':'Вимкнено');
-      const saved=page.waitForResponse(mutation);
+      const saved=page.waitForResponse(response=>mutation(response)&&
+        home(response.request().postDataJSON().addresses)?.prefs.electroTwoZone===enabled);
       await page.locator('#saveSettingsBtn').click();
       const response=await saved;
       assert.equal((await response.json()).success,true);
       assert.equal(home(response.request().postDataJSON().addresses).prefs.electroTwoZone,enabled);
+      await page.locator('#syncDotHeader.synced').waitFor({state:'attached'});
     };
     const checkFields=async enabled=>{
       await nightRow.waitFor({state:enabled?'visible':'hidden'});
@@ -71,6 +73,9 @@ const home=addresses=>addresses.find(address=>address.id==='demo-home');
     assert.equal(record.nCur,undefined);
     await page.locator('#btnTabDashboard[aria-current=page]').waitFor();
 
+    // A response can arrive before the client has applied the acknowledged
+    // snapshot and refreshed the controls. Wait for that state, not a timer.
+    await page.locator('#syncDotHeader.synced').waitFor({state:'attached'});
     await setMode(true);
     const reloaded=await open();
     assert.equal(reloaded.prefs.electroTwoZone,true);

@@ -947,10 +947,10 @@ if(typeof ResizeObserver==='function')new ResizeObserver(updateNavigationInset).
 window.addEventListener('resize',updateNavigationInset);updateNavigationInset();
 
 // =================== TABS ===================
-const tabIds = ['tabDashboard','tabCalc','tabHistory','tabAnalytics','tabSettings'];
-const btnIds = ['btnTabDashboard','btnTabCalc','btnTabHistory','btnTabAnalytics','btnTabSettings'];
+const tabIds = ['tabDashboard','tabHistory','tabCalc','tabAnalytics','tabSettings'];
+const btnIds = ['btnTabDashboard','btnTabHistory','btnTabCalc','btnTabAnalytics','btnTabSettings'];
 
-function switchTab(tabId, index) {
+function switchTab(tabId) {
   if(!saveDraft())return;
   const targetTab=$(tabId);if(!targetTab)return;
   tabIds.forEach(id=>{const tab=$(id);if(tab){tab.classList.toggle('tab-hidden',id!==tabId);tab.classList.toggle('tab-active',id===tabId);tab.classList.remove('tab-exit');}});
@@ -960,7 +960,7 @@ function switchTab(tabId, index) {
   if(tabId==='tabHistory')renderRecords();
   if(tabId==='tabAnalytics'){renderAnalytics();renderSubsidyCalc();renderAddressCompare();renderCombinedReport();}
   if(tabId==='tabSettings'){openSettingsPanel();renderSettingsCustomServices();updateDisplayName();renderChangeLog();renderCustomReminders();renderCommunityTariffs();renderDataHealth();loadCloudCommunityTariffs();initPush();}
-  btnIds.forEach((id,i)=>{const btn=$(id);if(!btn)return;const selected=i===(tabId==='tabAnalytics'&&window.innerWidth<1000?4:index);btn.setAttribute('aria-current',selected?'page':'false');btn.classList.toggle('text-brand',selected);btn.classList.toggle('text-slate-400',!selected);btn.classList.toggle('dark:text-slate-500',!selected);});
+  btnIds.forEach((id,i)=>{const btn=$(id);if(!btn)return;const selected=tabIds[i]===tabId;btn.setAttribute('aria-current',selected?'page':'false');btn.classList.toggle('text-brand',selected);btn.classList.toggle('text-slate-400',!selected);btn.classList.toggle('dark:text-slate-500',!selected);});
   $('swipeContainer')?.scrollTo({top:0,behavior:'smooth'});haptic('tabSwitch');
 }
 
@@ -989,26 +989,22 @@ function launchTabFromLocation(){
     const due=requestedAddress===null?[]:KomunalkaMonth.reminders(currentAddressSnapshot(),activeSettings)
       .filter(item=>item.available&&!item.done&&providerReadingFields[item.id]);
     if(due.length===1){openMonthlyEntry(providerReadingFields[due[0].id],due[0].cycle);return;}
-    switchTab('tabCalc',1);return;
+    switchTab('tabCalc');return;
   }
   if(window.location.hash==='#payment'&&!isGuest){openMonthlyEntry('paymentStatusInput');return;}
-  if(window.location.hash==='#providers'&&!isGuest){switchTab('tabSettings',4);openSettingsPanel('providers');return;}
-  if(window.location.hash==='#reminders'&&!isGuest){switchTab('tabSettings',4);openSettingsPanel('reminders');}
+  if(window.location.hash==='#providers'&&!isGuest){switchTab('tabSettings');openSettingsPanel('providers');return;}
+  if(window.location.hash==='#reminders'&&!isGuest){switchTab('tabSettings');openSettingsPanel('reminders');}
 }
 
 $('dashPaymentBtn')?.addEventListener('click',()=>openMonthlyEntry('paymentStatusInput'));
-$('btnTabDashboard')?.addEventListener('click', ()=>switchTab('tabDashboard',0));
-$('btnTabCalc')?.addEventListener('click',      ()=>switchTab('tabCalc',1));
-$('btnTabHistory')?.addEventListener('click',   ()=>switchTab('tabHistory',2));
-$('btnTabAnalytics')?.addEventListener('click', ()=>switchTab('tabAnalytics',3));
-$('btnTabSettings')?.addEventListener('click',  ()=>switchTab('tabSettings',4));
+btnIds.forEach((id,i)=>$(id)?.addEventListener('click',()=>switchTab(tabIds[i])));
 $('dashAddBtn')?.addEventListener('click',runDashboardAction);
-$('overviewAnalyticsLink')?.addEventListener('click',()=>switchTab('tabAnalytics',3));
+$('overviewAnalyticsLink')?.addEventListener('click',()=>switchTab('tabAnalytics'));
 $('dashBillChange')?.addEventListener('click',async()=>{
   const pair=KomunalkaInsights.comparisonForMonth(records,getMonthKey());
   if(!pair)return;
   const owner=sessionLogin,address=currentAddressId;
-  switchTab('tabAnalytics',3);
+  switchTab('tabAnalytics');
   try{
     await loadOptionalModule('analytics');
     if(owner!==sessionLogin||address!==currentAddressId||!$('tabAnalytics').classList.contains('tab-active'))return;
@@ -1019,13 +1015,14 @@ $('dashDebtCard')?.addEventListener('click',()=>{
   if($('searchRecords'))$('searchRecords').value='';
   if($('sortSelect'))$('sortSelect').value='date-desc';
   $('filterPanel')?.classList.remove('hidden');
+  $('filterToggleBtn').setAttribute('aria-expanded','true');
   document.querySelector('#filterButtons [data-filter="unpaid"]')?.click();
-  switchTab('tabHistory',2);
+  switchTab('tabHistory');
 });
-$('dashAnalyticsBtn')?.addEventListener('click',()=>switchTab('tabAnalytics',3));
-$('moreAnalyticsBtn')?.addEventListener('click',()=>switchTab('tabAnalytics',3));
-$('dashHistoryBtn')?.addEventListener('click', ()=>switchTab('tabHistory',2));
-$('emptyAddReadingBtn')?.addEventListener('click',()=>switchTab('tabCalc',1));
+$('dashAnalyticsBtn')?.addEventListener('click',()=>switchTab('tabAnalytics'));
+$('moreAnalyticsBtn')?.addEventListener('click',()=>switchTab('tabAnalytics'));
+$('dashHistoryBtn')?.addEventListener('click', ()=>switchTab('tabHistory'));
+$('emptyAddReadingBtn')?.addEventListener('click',()=>switchTab('tabCalc'));
 window.addEventListener('hashchange',launchTabFromLocation);
 
 let touchStartX=0, touchStartY=0, touchNavigationAllowed=false;
@@ -1035,8 +1032,8 @@ $('swipeContainer')?.addEventListener('touchend',e=>{
   const distX=touchStartX-e.changedTouches[0].screenX, distY=Math.abs(touchStartY-e.changedTouches[0].screenY);
   if(distY>Math.abs(distX)) return;
   const curIdx=tabIds.findIndex(id=>$(id)?.classList.contains('tab-active'));
-  if(distX>80&&curIdx<tabIds.length-1) switchTab(tabIds[curIdx+1],curIdx+1);
-  else if(distX<-80&&curIdx>0) switchTab(tabIds[curIdx-1],curIdx-1);
+  if(distX>80&&curIdx<tabIds.length-1) switchTab(tabIds[curIdx+1]);
+  else if(distX<-80&&curIdx>0) switchTab(tabIds[curIdx-1]);
 },{passive:true});
 
 $('quickActionsBtn')?.addEventListener('click',()=>$('quickActionsModal')?.classList.remove('hidden'));
@@ -1177,7 +1174,7 @@ let lastSavedProviderPeriod=null;
 const providerReadingFields={water:'wCur',hotWater:'hwCur',electro:'dCur',gas:'gCur'};
 function openMonthlyEntry(field,month=getMonthKey()){
   if(!saveDraft())return;
-  $('monthInput').value=month;switchTab('tabCalc',1);
+  $('monthInput').value=month;switchTab('tabCalc');
   const target=$(field||'monthInput');const detail=target?.closest('.meter-details');if(detail)detail.open=true;target?.scrollIntoView?.({block:'center',behavior:'smooth'});target?.focus({preventScroll:true});
 }
 function openReminderTask(id,month){
@@ -1233,7 +1230,7 @@ function renderMonthlyTasks(){
   const completed=Number(entryDone)+Number(transferComplete)+Number(payDone),steps=2+Number(hasTransfer);
   $('monthlyTasksCount').textContent=`${completed} / ${steps}`;
   $('monthlyTasksProgressText').textContent=`Виконано ${completed} з ${steps} справ за місяць`;
-  target.querySelectorAll('[data-month-action]').forEach(button=>button.addEventListener('click',()=>{if(['settings','reminders','providers'].includes(button.dataset.monthAction)){switchTab('tabSettings',4);if(button.dataset.monthAction==='providers')$('providerMonth').value=getMonthKey();openSettingsPanel(button.dataset.monthAction==='settings'?'home':button.dataset.monthAction);return;}openMonthlyEntry(button.dataset.monthAction==='payment'?'paymentStatusInput':({water:'wCur',hotWater:'hwCur',electro:'dCur',gas:'gCur'}[input.services.find(s=>!s.done)?.id]||'monthInput'));}));
+  target.querySelectorAll('[data-month-action]').forEach(button=>button.addEventListener('click',()=>{if(['settings','reminders','providers'].includes(button.dataset.monthAction)){switchTab('tabSettings');if(button.dataset.monthAction==='providers')$('providerMonth').value=getMonthKey();openSettingsPanel(button.dataset.monthAction==='settings'?'home':button.dataset.monthAction);return;}openMonthlyEntry(button.dataset.monthAction==='payment'?'paymentStatusInput':({water:'wCur',hotWater:'hwCur',electro:'dCur',gas:'gCur'}[input.services.find(s=>!s.done)?.id]||'monthInput'));}));
   target.querySelectorAll('[data-transfer-index]').forEach(button=>button.addEventListener('click',()=>{
     if(!requireEdit())return;const reminder=reminders[Number(button.dataset.transferIndex)];if(!reminder||(!reminder.available&&!reminder.done))return;
     prefs.reminderCompletions={...prefs.reminderCompletions};if(reminder.done)delete prefs.reminderCompletions[reminder.id];else prefs.reminderCompletions[reminder.id]=reminder.cycle;
@@ -1286,7 +1283,7 @@ function renderMonthlyMailActions(items){
 function openProviderHistory(month){
   if(!saveDraft())return;
   $('searchRecords').value=month;
-  switchTab('tabHistory',2);
+  switchTab('tabHistory');
   document.querySelector('#filterButtons [data-filter="all"]')?.click();
   const card=[...document.querySelectorAll('[data-provider-record-month]')].find(item=>item.dataset.providerRecordMonth===month);
   card?.scrollIntoView?.({block:'center'});
@@ -1344,6 +1341,22 @@ function receiptLines(rec) {
   ].filter(([, , cost]) => Number(cost) > 0);
   return lines.map(([name, detail, cost]) => `<div class="receipt-line"><div><span>${escapeHtml(String(name))}</span>${detail ? `<small>${detail}</small>` : ''}</div><b>${fmt.format(Number(cost))} ₴</b></div>`).join('') || '<p class="receipt-empty">Нарахувань немає.</p>';
 }
+function renderPaymentProgress(record) {
+  const total = Math.max(0, normalizeNumber(record?.total));
+  const visible = total > 0;
+  const paid = getPaidAmount(record);
+  // Only a settled account should ever display 100%.
+  const percent = visible && isRecordPaid(record) ? 100
+    : visible ? Math.min(99, Math.floor(100 * paid / total)) : 0;
+  $('paymentProgress').hidden = !visible;
+  $('paidRatio').value = percent;
+  $('paidPercent').textContent = !visible ? '' : percent === 100 ? 'Сплачено повністю'
+    : paid > 0 && percent === 0 ? 'Сплачено <1%' : 'Сплачено ' + percent + '%';
+  $('balanceTitle').textContent = record ? 'Залишилось сплатити' : 'Нарахувань ще немає';
+  $('receiptDetails').hidden = !record;
+  if (!record) $('receiptDetails').open = false;
+}
+
 function renderDashboard() {
   const hour=new Date().getHours();
   let greeting='Доброго дня!'; if(hour<6) greeting='Доброї ночі!'; else if(hour<12) greeting='Доброго ранку!'; else if(hour>=18) greeting='Доброго вечора!';
@@ -1353,6 +1366,7 @@ function renderDashboard() {
   if($('dashMonthLabel')) $('dashMonthLabel').textContent=new Date(curMonth+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'});
   const streak=getStreak(records); if($('streakValue')) $('streakValue').textContent=streak; renderStreakDots(streak);
   const curRec=records.find(r=>r.month===curMonth);
+  renderPaymentProgress(curRec);
   renderDashboardBillChange(curMonth);
   if($('dashCurrentMonth'))$('dashCurrentMonth').textContent=curRec?fmt.format(curRec.total)+' ₴':'—';
   if($('dashBalance'))$('dashBalance').textContent=curRec?fmt.format(getOutstandingAmount(curRec))+' ₴':'—';
@@ -1781,7 +1795,7 @@ $('utilityForm')?.addEventListener('submit',(e)=>{
   setPaymentInputsFromRecord(null);
   fillPreviousReadings();calculatePreview();updateSmartBadges();checkNewAchievements();
   lastSavedProviderPeriod={owner:sessionLogin,address:currentAddressId,month};
-  switchTab('tabDashboard',0);
+  switchTab('tabDashboard');
   const address=currentAddressSnapshot();
   const savedAddress=currentAddressId,owner=sessionLogin;
   const emailServices=providerMailServices(currentAddressSnapshot(),month);
@@ -1789,7 +1803,7 @@ $('utilityForm')?.addEventListener('submit',(e)=>{
     if(savedAddress!==currentAddressId||owner!==sessionLogin)return;
     if(emailServices.length===1)openProviderEmail(emailServices[0].id,month);
     else{
-      switchTab('tabSettings',4);
+      switchTab('tabSettings');
       $('providerMonth').value=month;
       openSettingsPanel('providers');
     }
@@ -2112,7 +2126,8 @@ function deleteRecordById(id){
 
 function renderRecords(){
   const list=$('recordsList');if(!list) return;
-  if(records.length===0){list.innerHTML=`<div class="text-center py-12"><i class="fa-solid fa-clock-rotate-left text-4xl text-slate-300 dark:text-slate-600 mb-4"></i><p class="text-slate-500 font-medium">Ще немає записів</p><p class="text-xs text-slate-400 mt-1">Додайте перший запис у вкладці "Показники"</p></div>`;if($('statsAvg'))$('statsAvg').innerText='0 ₴';if($('statsTotalPaid'))$('statsTotalPaid').innerText='0 ₴';if($('statsMin'))$('statsMin').innerText='0 ₴';if($('statsMax'))$('statsMax').innerText='0 ₴';if($('statsCount'))$('statsCount').innerText='0';renderHistoryChart([]);renderServiceChart();return;}
+  $('historyResults').hidden=!records.length;
+  if(records.length===0){list.innerHTML=`<div class="text-center py-12"><i class="fa-solid fa-clock-rotate-left text-4xl text-slate-300 dark:text-slate-600 mb-4"></i><p class="text-slate-500 font-medium">Ще немає записів</p><p class="text-xs text-slate-400 mt-1">Додайте перший запис у вкладці "Показники"</p></div>`;for(const id of ['statsAvg','statsTotalPaid','statsMin','statsMax'])$(id).innerText='0 ₴';$('statsCount').innerText='0';renderHistoryChart([]);renderServiceChart();return;}
   const totals=records.map(r=>r.total);
   if($('statsAvg'))      $('statsAvg').innerText      =fmt.format(totals.reduce((a,b)=>a+b,0)/totals.length)+' ₴';
   if($('statsTotalPaid'))$('statsTotalPaid').innerText=fmt.format(records.reduce((s,r)=>s+getPaidAmount(r),0))+' ₴';
@@ -2127,6 +2142,11 @@ function renderRecords(){
   if(currentFilter==='partial')sorted=sorted.filter(r=>getPaymentStatus(r)==='partial');
   const search=$('searchRecords')?.value?.trim().toLowerCase()||'';
   if(search)sorted=sorted.filter(r=>new Date(r.month+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'}).toLowerCase().includes(search)||r.month.includes(search)||String(r.note||'').toLowerCase().includes(search));
+  $('resultCount').textContent='Знайдено записів: '+sorted.length;
+  $('resetHistory').hidden=!search&&currentFilter==='all';
+  for(const [id,amount] of [['resultTotal',r=>r.total],['resultPaid',getPaidAmount],['resultDue',getOutstandingAmount]]){
+    $(id).textContent=fmt.format(sorted.reduce((s,r)=>s+Number(amount(r)),0))+' ₴';
+  }
   renderHistoryChart([...records].sort((a,b)=>new Date(a.month)-new Date(b.month)));
   renderServiceChart();
   list.innerHTML='';
@@ -2172,12 +2192,22 @@ async function shareRecordById(id){const rec=records.find(r=>String(r.id)===Stri
 
 // =================== FILTER & SEARCH ===================
 let searchDebounceTimer;
-$('filterToggleBtn')?.addEventListener('click',()=>$('filterPanel')?.classList.toggle('hidden'));
-$('filterButtons')?.addEventListener('click',(e)=>{const btn=e.target.closest('.filter-btn');if(!btn)return;currentFilter=btn.dataset.filter;document.querySelectorAll('.filter-btn').forEach(b=>{b.classList.remove('bg-brand','text-white');b.classList.add('bg-slate-100','dark:bg-[#2c2c2e]','text-slate-600','dark:text-slate-400');});btn.classList.remove('bg-slate-100','dark:bg-[#2c2c2e]','text-slate-600','dark:text-slate-400');btn.classList.add('bg-brand','text-white');renderRecords();});
+$('filterToggleBtn').onclick=()=> $('filterToggleBtn').setAttribute('aria-expanded',!$('filterPanel').classList.toggle('hidden'));
+$('resetHistory').onclick=()=>{
+  $('searchRecords').value='';
+  document.querySelector('#filterButtons [data-filter="all"]').click();
+  $('searchRecords').focus();
+};
+$('filterButtons').onclick=e=>{
+  const btn=e.target.closest('.filter-btn');
+  if(!btn)return;
+  currentFilter=btn.dataset.filter;
+  for(const b of $('filterButtons').querySelectorAll('button'))b.setAttribute('aria-pressed',b===btn);
+  renderRecords();
+};
 $('searchRecords')?.addEventListener('input',()=>{clearTimeout(searchDebounceTimer);searchDebounceTimer=setTimeout(renderRecords,200);});
 $('sortSelect')?.addEventListener('change',()=>renderRecords());
 
-// Export actions use the shared, self-hosted export-tools module.
 $('exportCsvBtn')?.addEventListener('click',exportCSV);
 $('exportPdfBtn')?.addEventListener('click',generatePDF);
 $('shareAllBtn')?.addEventListener('click',shareAllRecords);
@@ -2468,7 +2498,7 @@ function initAppUI(){
   setPaymentInputsFromRecord(null);
   fillPreviousReadings();
   const currentTab=window.location.hash==='#calc'&&!isGuest?'tabCalc':(document.querySelector('.tab-active')?.id||'tabDashboard');
-  switchTab(currentTab,tabIds.indexOf(currentTab));
+  switchTab(currentTab);
   calculatePreview();
   updateSmartBadges();
   renderDashboard();
@@ -2579,7 +2609,7 @@ function showUpdateBanner(){
 function editRecordById(id){
   if(!requireEdit('У режимі перегляду не можна редагувати записи')||!saveDraft())return;
   const rec=records.find(r=>String(r.id)===String(id));if(!rec)return;
-  $('monthInput').value=rec.month;fillPreviousReadings();showEditingBanner(rec.month);switchTab('tabCalc',1);calculatePreview();updateSmartBadges();
+  $('monthInput').value=rec.month;fillPreviousReadings();showEditingBanner(rec.month);switchTab('tabCalc');calculatePreview();updateSmartBadges();
 }
 
 function showEditingBanner(month) {
@@ -2665,7 +2695,6 @@ $('addCustomReminderBtn')?.addEventListener('click', () => {
   showToast('Нагадування додано', '🔔');
 });
 
-// Розширена перевірка нагадувань (враховує кастомні)
 function checkRemindersExtended(){
   const due=currentReminderItems();$('reminderBanner')?.classList.toggle('hidden',!due.length);
   if($('reminderText'))$('reminderText').textContent='Передайте: '+due.map(rem=>`${rem.emoji||'🔔'} ${rem.label}`).join(', ');
@@ -2938,7 +2967,6 @@ async function loadCloudCommunityTariffs() {
 $('cloudTariffSearch')?.addEventListener('input', renderCloudCommunityTariffs);
 $('cloudTariffServiceFilter')?.addEventListener('change', renderCloudCommunityTariffs);
 
-// Розширений renderTariffPresets — додає community тарифи
 function renderTariffPresets() {
   const select = $('tariffPresetSelect');
   if (!select) return;
@@ -2957,7 +2985,6 @@ function renderTariffPresets() {
   setSelectedTariffPreset(selected);
 }
 
-// Розширений applyTariffPreset — підтримує community
 // Зберігаємо оригінал через const (не перевизначаємо function — інакше hoisting викликає рекурсію)
 const _applyTariffPresetBase = applyTariffPreset;
 applyTariffPreset = function(presetId) {
@@ -2973,10 +3000,8 @@ applyTariffPreset = function(presetId) {
 };
 
 // =================== FIX: HIDE DISABLED SERVICES IN RECORD CARD ===================
-// checkReminders вже делегує до checkRemindersExtended через typeof перевірку вище
 
 // =================== INIT EXTENDED ===================
-// Ініціалізуємо нові компоненти при старті через window.onload (без патчу initAppUI)
 window.addEventListener('load', () => {
   setTimeout(() => {
     if (typeof renderCustomReminders === 'function') renderCustomReminders();
@@ -2985,7 +3010,6 @@ window.addEventListener('load', () => {
   }, 500);
 });
 
-// Кнопка завантаження тарифів з хмари
 $('loadCloudTariffsBtn')?.addEventListener('click', () => loadCloudCommunityTariffs());
 
 
@@ -3024,7 +3048,6 @@ function renderSubsidyCalc() {
     </div>`;
 }
 
-// Обробники для калькулятора субсидій
 document.addEventListener('input', (e) => {
   if (e.target.id === 'subsidyIncome' || e.target.id === 'subsidyMembers') {
     renderSubsidyCalc();
@@ -3156,7 +3179,7 @@ document.querySelectorAll('[data-settings-open]').forEach(button=>button.addEven
 document.querySelectorAll('[data-settings-back]').forEach(button=>button.addEventListener('click',()=>{const name=button.closest('.settings-panel').id.slice(9);openSettingsPanel();document.querySelector(`[data-settings-open="${name}"]`)?.focus({preventScroll:true});}));
 function runDashboardAction(){
   const action=$('dashAddBtn')?.dataset.action;
-  if(action==='setup'){switchTab('tabSettings',4);openSettingsPanel('home');return;}
+  if(action==='setup'){switchTab('tabSettings');openSettingsPanel('home');return;}
   if(action==='email'){openProviderEmail($('dashAddBtn').dataset.service,$('dashAddBtn').dataset.month);return;}
   if(action==='transfer'){const detail=$('monthlyTasksList')?.querySelector('details');if(detail){detail.open=true;detail.scrollIntoView?.({block:'center',behavior:'smooth'});detail.querySelector('summary')?.focus();}return;}
   openMonthlyEntry(action==='payment'?'paymentStatusInput':providerReadingFields[$('dashAddBtn')?.dataset.service]);
@@ -3185,6 +3208,14 @@ function renderEntryProgress(){
   if(!$('entryProgress'))return;const groups=activeMeterGroups(),done=groups.filter(g=>g.complete).length;
   $('entryProgress').textContent=groups.length?`Лічильники: ${done} з ${groups.length} заповнено`:'Додаткові послуги та оплата';
   $('collapseCompleted').disabled=done===0;
+  const pending=groups.find(g=>g.invalid)||groups.find(g=>!g.complete);
+  const jump=$('entryJump');
+  jump.textContent=pending?(pending.invalid?'Перевірити':'Заповнити')+' · '+pending.label:'До підсумку';
+  jump.onclick=()=>{
+    if(!pending)return showEntryReview();
+    const fields=pending.fields.flatMap(id=>[$(id.replace('Cur','Prev')),$(id)]);
+    focusEntryField(fields.find(el=>el.getAttribute('aria-invalid')==='true')||fields.find(el=>el.value===''));
+  };
   for(const g of groups){const badge=$(g.id+'State');if(badge){badge.textContent=g.invalid?'Перевірте показники':g.complete?'Заповнено':'Очікує показників';badge.classList.toggle('complete',g.complete);}const next=$(g.id).querySelector('.meter-next');if(next){const index=groups.indexOf(g);next.firstChild.textContent=index<groups.length-1?'Далі: '+groups[index+1].label+' ':'До підсумку ';}}
 }
 function focusEntryField(input){if(!input)return;const detail=input.closest('.meter-details');if(detail)detail.open=true;input.scrollIntoView?.({block:'center',behavior:'smooth'});input.focus({preventScroll:true});}
@@ -3293,7 +3324,7 @@ $('utilityForm')?.addEventListener('invalid',e=>{const detail=e.target.closest('
 let onboardingUI=null;
 function openOnboarding(){
   if(!requireEdit()||!activeStore)return;
-  if(records.length){showToast('Облік уже налаштований. Зміни доступні у налаштуваннях адреси.','ℹ️');switchTab('tabSettings',4);openSettingsPanel('home');return;}
+  if(records.length){showToast('Облік уже налаштований. Зміни доступні у налаштуваннях адреси.','ℹ️');switchTab('tabSettings');openSettingsPanel('home');return;}
   if(!window.KomunalkaOnboarding)return;
   if(!onboardingUI)onboardingUI=KomunalkaOnboarding.create({
     owner:()=>sessionLogin,address:()=>currentAddressSnapshot(),progress:()=>readDeviceMeta().onboarding,
@@ -3321,11 +3352,11 @@ function openOnboarding(){
       tariffs=nextTariffs;prefs={...prefs,...Object.fromEntries(['showWater','showHotWater','showElectro','showGas','electroTwoZone','electroWinter'].map(key=>[key,Boolean(draft.prefs[key])]))};addresses[index]={...addresses[index],name:draft.name.trim().slice(0,120)};syncCurrentAddress();
       if(!saveToLocal()){addresses[index]=old;tariffs=oldTariffs;prefs=oldPrefs;activeSettings=oldSettings;context.provider=oldProvider;throw new Error('Не вдалося зберегти. Початкові дані залишилися без змін.');}
       context.base=KomunalkaData.copy(currentAddressSnapshot());
-      loadCurrentAddress(true);switchTab('tabCalc',1);
+      loadCurrentAddress(true);switchTab('tabCalc');
       for(const [id,value] of Object.entries(draft.previous||{}))if($(id)&&String(value).trim()){const n=KomunalkaOnboarding.number(value);if(n!==null)$(id).value=String(n);}
       draftDirty=true;calculatePreview();if(!saveDraft())throw new Error('Налаштування збережено. Не вдалося зберегти чернетку показників — залиште сторінку відкритою.');
       void flushSync();showToast('Облік налаштовано. Внесіть поточні показники.','✅');
-    },navigate:()=>{switchTab('tabCalc',1);readingInputIds.map(id=>$(id)).find(input=>input&&input.offsetParent!==null&&!input.disabled&&input.id.endsWith('Cur'))?.focus();}
+    },navigate:()=>{switchTab('tabCalc');readingInputIds.map(id=>$(id)).find(input=>input&&input.offsetParent!==null&&!input.disabled&&input.id.endsWith('Cur'))?.focus();}
   });
   onboardingUI.open();
 }

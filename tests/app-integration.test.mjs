@@ -602,3 +602,73 @@ test('single-zone is the default, explicit off wins, and a legacy two-zone recor
     assert.deepEqual(p.errors,[]);
   }finally{p.close();}
 });
+
+test('overview distinguishes missing, zero, partial and settled charges without rounding up',async()=>{
+  const {env}=environment({anna:legacyAccount(hash)});
+  const p=await page(env);
+  try {
+    await p.w.performLogin('anna',password,false);
+    const el=id=>p.w.document.getElementById(id);
+    for(const [record,percent,label] of [
+      [{total:100,paymentStatus:'partial',paidAmount:38},38,'Сплачено 38%'],
+      [{total:100,paymentStatus:'partial',paidAmount:99.99},99,'Сплачено 99%'],
+      [{total:100,paymentStatus:'partial',paidAmount:0.01},0,'Сплачено <1%'],
+      [{total:100,paymentStatus:'paid'},100,'Сплачено повністю'],
+      [{total:100,paymentStatus:'charged'},0,'Сплачено 0%'],
+      [{total:0},0,''],[undefined,0,'']
+    ]){
+      p.w.renderPaymentProgress(record);
+      assert.equal(el('paymentProgress').hidden,!record?.total);
+      assert.equal(el('paidRatio').value,percent);
+      assert.equal(el('paidPercent').textContent,label);
+      assert.equal(el('receiptDetails').hidden,!record);
+    }
+    for(const tab of ['History','Calc','Analytics','Settings','Dashboard']){
+      el('btnTab'+tab).click();
+      assert.ok(el('tab'+tab).classList.contains('tab-active'));
+      assert.equal(p.w.document.querySelector('#bottomNav [aria-current="page"]').id,'btnTab'+tab);
+      assert.equal(p.w.document.querySelectorAll('#bottomNav [aria-current="page"]').length,1);
+    }
+  } finally {p.close();}
+});
+
+test('entry shortcut focuses mistakes before blank readings and reopens a folded meter',async()=>{
+  const {env}=environment({anna:legacyAccount(hash)}),p=await page(env);
+  try {
+    await p.w.performLogin('anna',password,false);
+    p.w.editRecordById(42);
+    const d=p.w.document,el=id=>d.getElementById(id);
+    for(const value of ['1','']){
+      el('wCur').value=value;
+      p.w.calculatePreview();
+      el('blockWaterDetails').open=false;
+      el('entryJump').click();
+      assert.equal(el('blockWaterDetails').open,true);
+      assert.equal(d.activeElement.id,'wCur');
+      assert.equal(el('wCur').value,value);
+    }
+  } finally {p.close();}
+});
+
+test('history totals cover all matches, respect search and reset without modifying records',async()=>{
+  const account=legacyAccount(hash),home=account.addresses[0],base=home.records[0];
+  home.records=Array.from({length:50},(_,i)=>({...base,id:'sum-'+i,month:'2020-01',note:i?'інше':'ремонт'}));
+  const {env}=environment({anna:account}),p=await page(env);
+  try{
+    await p.w.performLogin('anna',password,false);
+    const d=p.w.document,el=id=>d.getElementById(id);
+    const amount=id=>Number(el(id).textContent.replace(/[^0-9,]/g,'').replace(',','.'));
+    el('btnTabHistory').click();
+    assert.equal(amount('resultTotal'),7595);
+    assert.equal(amount('resultPaid'),2500);
+    assert.equal(amount('resultDue'),5095);
+    el('searchRecords').value='ремонт';
+    p.w.renderRecords();
+    assert.equal(amount('resultDue'),101.9);
+    d.querySelector('[data-filter="paid"]').click();
+    assert.equal(amount('resultTotal'),0);
+    el('resetHistory').click();
+    assert.equal(amount('resultDue'),5095);
+    assert.equal(el('resetHistory').hidden,true);
+  } finally {p.close();}
+});
