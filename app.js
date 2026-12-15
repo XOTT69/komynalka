@@ -961,7 +961,7 @@ function switchTab(tabId) {
   if(tabId==='tabAnalytics'){renderAnalytics();renderSubsidyCalc();renderAddressCompare();renderCombinedReport();}
   if(tabId==='tabSettings'){openSettingsPanel();renderSettingsCustomServices();updateDisplayName();renderChangeLog();renderCustomReminders();renderCommunityTariffs();renderDataHealth();loadCloudCommunityTariffs();initPush();}
   btnIds.forEach((id,i)=>{const btn=$(id);if(!btn)return;const selected=tabIds[i]===tabId;btn.setAttribute('aria-current',selected?'page':'false');btn.classList.toggle('text-brand',selected);btn.classList.toggle('text-slate-400',!selected);btn.classList.toggle('dark:text-slate-500',!selected);});
-  $('swipeContainer')?.scrollTo({top:0,behavior:'smooth'});haptic('tabSwitch');
+  $('swipeContainer')?.scrollTo({top:0,behavior:'instant'});haptic('tabSwitch');
 }
 
 function launchTabFromLocation(){

@@ -648,6 +648,37 @@
 <!-- ═══ TAB: Analytics ═══ -->
 <div id="tabAnalytics" class="tab-hidden space-y-4 pt-2"><div class="page-heading"><h2>Аналітика</h2><p>Витрати й споживання</p></div>
   <div id="analyticsCard">
+  <section class="analytics-forecast" aria-labelledby="analyticsChartTitle">
+    <div class="trend-header">
+      <h3 id="analyticsChartTitle">Витрати за період</h3>
+      <div id="trendRange" role="group" aria-label="Період графіка">
+        <button type="button" data-months="3" aria-pressed="false">3 міс.</button>
+        <button type="button" data-months="6" aria-pressed="true">6 міс.</button>
+        <button type="button" data-months="12" aria-pressed="false">12 міс.</button>
+      </div>
+    </div>
+    <p id="trendPeriod" role="status"></p>
+    <dl id="trendStats">
+      <div><dt>Нараховано</dt><dd id="trendTotal"></dd></div>
+      <div><dt>Сплачено</dt><dd id="trendPaid"></dd></div>
+      <div><dt>Залишок</dt><dd id="trendDue"></dd></div>
+    </dl>
+    <p id="trendCoverage"></p>
+    <div class="analytics-chart-scroll">
+      <div id="analyticsPlot">
+        <canvas id="analyticsChartCanvas" class="w-full h-44" role="img" aria-label="Стовпчики нарахувань за місяцями. Пунктир показує розрахований тренд, якщо достатньо даних."></canvas>
+        <div id="analyticsPlotButtons" aria-label="Вибрати запис на графіку"></div>
+      </div>
+    </div>
+    <div id="analyticsMonthDetail" aria-live="polite" hidden>
+      <p id="analyticsMonthTotal"></p>
+      <button type="button" id="analyticsOpenHistory" class="bill-action">Відкрити в історії</button>
+    </div>
+    <div id="trendBreakdown" hidden>
+      <h4>За послугами</h4>
+      <ul id="trendServices"></ul>
+    </div>
+  </section>
   <section class="analytics-forecast" id="billComparisonCard" aria-labelledby="billComparisonTitle">
     <h3 id="billComparisonTitle" tabindex="-1">Чому рахунок змінився?</h3>
     <div class="bill-periods">
@@ -670,19 +701,7 @@
     </details>
   </section>
 
-  <section class="analytics-forecast" aria-labelledby="analyticsChartTitle">
-    <h3 id="analyticsChartTitle">Нарахування за місяцями</h3>
-    <div class="analytics-chart-scroll">
-      <div id="analyticsPlot">
-        <canvas id="analyticsChartCanvas" class="w-full h-44" role="img" aria-label="Стовпчики нарахувань за місяцями. Пунктир показує розрахований тренд, якщо достатньо даних."></canvas>
-        <div id="analyticsPlotButtons" aria-label="Вибрати запис на графіку"></div>
-      </div>
-    </div>
-    <div id="analyticsMonthDetail" aria-live="polite" hidden>
-      <p id="analyticsMonthTotal"></p>
-      <button type="button" id="analyticsOpenHistory" class="bill-action">Відкрити в історії</button>
-    </div>
-  </section>
+
 
   <div id="yoyCard" class="hidden premium-card p-5">
     <div class="flex items-center gap-2 mb-3"><i class="fa-solid fa-calendar text-brand text-lg"></i><p class="text-[9px] font-bold text-slate-400 uppercase tracking-[0.15em]">Порівняння з минулим роком</p></div>
