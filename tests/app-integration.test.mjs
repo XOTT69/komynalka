@@ -780,3 +780,76 @@ test('family link survives login, requires acceptance and opens a separate share
    assert.deepEqual(p.errors,[]);
  }finally{p.close();}
 });
+
+async function familyReviewPage(){
+ const account=legacyAccount(hash);
+ account.addresses.push({...structuredClone(account.addresses[0]),id:'flat',name:'Друга адреса'});
+ const {env,stores}=environment({anna:account,ivan:legacyAccount(hash)});
+ async function api(login,op,params){
+   const response=await worker.fetch(new Request('https://fixture.invalid',{method:'POST',headers:{Authorization:'Bearer login:'+btoa(login)+':'+hash},body:JSON.stringify({action:'family',op,...params})}),env);
+   assert.equal(response.status,200);return response.json();
+ }
+ const {code,grant}=await api('anna','invite',{addressId:'flat',role:'tenant'});
+ await api('ivan','accept',{code,name:'Іван'});
+ const send=(reading,month='2026-09',meter='wCur')=>api('ivan','reading',{id:grant.id,month,meter,reading});
+ const extra=await readFile(new URL('../family-ui.js',import.meta.url),'utf8');
+ const p=await page(env,{},false,'',null,null,';'+extra+'\noptionalModules.set("family",Promise.resolve());');
+ await p.w.performLogin('anna',password,false);
+ const doc=p.w.document;
+ const open=async()=>{p.w.switchTab('tabSettings');doc.querySelector('[data-settings-open="family"]').click();await delay(65);};
+ const store=p.w.KomunalkaData.create(p.w.localStorage,'anna');
+ return {p,send,open,store,doc,stores};
+}
+test('family review groups corrections, switches address and keeps payment and history untouched',async()=>{
+ const {p,send,open,store,doc,stores}=await familyReviewPage();
+ try{
+   await send(130);await send(132.5);await send(42,'2026-09','nCur');
+   await open();
+   assert.equal(doc.querySelectorAll('.family-review').length,1);
+   assert.equal(doc.querySelectorAll('.family-choice').length,2);
+   assert.equal(doc.querySelector('.family-choice input[value=nCur]').disabled,true);
+   assert.equal(doc.querySelector('.family-choice input[value=wCur]').checked,true);
+   await doc.querySelector('.family-review button').onclick();
+   assert.equal(doc.querySelector('.tab-active').id,'tabCalc');
+   assert.equal(doc.getElementById('currentAddressDisplay').textContent,'Друга адреса');
+   assert.equal(doc.getElementById('monthInput').value,'2026-09');
+   assert.equal(doc.getElementById('wPrev').value,'129');
+   assert.equal(doc.getElementById('wCur').value,'132.5');
+   assert.equal(store.draft('flat','2026-09').wCur,'132.5');
+   assert.equal(store.draft('home','2026-09'),null);
+   assert.equal(stores.get('anna').get('account').value.addresses[1].records.length,1);
+   await open();assert.equal(doc.querySelector('.family-choice input[value=wCur]'),null);
+   await doc.querySelector('.family-event button').onclick();
+   assert.equal(doc.querySelector('.tab-active').id,'tabCalc');
+   assert.equal(doc.getElementById('wCur').value,'132.5');
+   assert.deepEqual(p.errors,[]);
+ }finally{p.close();}
+});
+test('family review protects existing drafts and detects new submissions before copying',async()=>{
+ const {p,send,open,store,doc}=await familyReviewPage();
+ try{
+   store.saveDraft('flat','2026-08',{month:'2026-08',wCur:'136',note:'Моя нотатка'});
+   await send(137,'2026-08');await open();
+   const check=()=>doc.querySelector('.family-choice input');
+   const apply=()=>doc.querySelector('.family-review button');
+   assert.equal(check().checked,false);assert.equal(apply().disabled,true);
+   check().click();await send(139,'2026-08');await apply().onclick();
+   assert.equal(store.draft('flat','2026-08').wCur,'136');
+   assert.match(doc.querySelector('.family-review').textContent,/139/);
+   check().click();await apply().onclick();
+   const draft=store.draft('flat','2026-08');
+   assert.equal(draft.wCur,'139');assert.equal(draft.note,'Моя нотатка');
+   assert.equal(draft.paymentStatus,'partial');assert.equal(draft.paidAmount,'50.00');
+   assert.deepEqual(p.errors,[]);
+ }finally{p.close();}
+});
+test('family review will not transfer a lower reading over an existing meter',async()=>{
+ const {p,send,open,store,doc}=await familyReviewPage();
+ try{
+   await send(120);await open();await doc.querySelector('.family-review button').onclick();
+   assert.equal(store.draft('flat','2026-09'),null);
+   assert.equal(doc.getElementById('wCur').value,'');
+   assert.equal(doc.getElementById('wPrev').value,'129');
+   assert.deepEqual(p.errors,[]);
+ }finally{p.close();}
+});
