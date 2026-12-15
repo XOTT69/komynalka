@@ -947,10 +947,10 @@ if(typeof ResizeObserver==='function')new ResizeObserver(updateNavigationInset).
 window.addEventListener('resize',updateNavigationInset);updateNavigationInset();
 
 // =================== TABS ===================
-const tabIds = ['tabDashboard','tabCalc','tabHistory','tabAnalytics','tabSettings'];
-const btnIds = ['btnTabDashboard','btnTabCalc','btnTabHistory','btnTabAnalytics','btnTabSettings'];
+const tabIds = ['tabDashboard','tabHistory','tabCalc','tabAnalytics','tabSettings'];
+const btnIds = ['btnTabDashboard','btnTabHistory','btnTabCalc','btnTabAnalytics','btnTabSettings'];
 
-function switchTab(tabId, index) {
+function switchTab(tabId) {
   if(!saveDraft())return;
   const targetTab=$(tabId);if(!targetTab)return;
   tabIds.forEach(id=>{const tab=$(id);if(tab){tab.classList.toggle('tab-hidden',id!==tabId);tab.classList.toggle('tab-active',id===tabId);tab.classList.remove('tab-exit');}});
@@ -960,7 +960,7 @@ function switchTab(tabId, index) {
   if(tabId==='tabHistory')renderRecords();
   if(tabId==='tabAnalytics'){renderAnalytics();renderSubsidyCalc();renderAddressCompare();renderCombinedReport();}
   if(tabId==='tabSettings'){openSettingsPanel();renderSettingsCustomServices();updateDisplayName();renderChangeLog();renderCustomReminders();renderCommunityTariffs();renderDataHealth();loadCloudCommunityTariffs();initPush();}
-  btnIds.forEach((id,i)=>{const btn=$(id);if(!btn)return;const selected=i===(tabId==='tabAnalytics'&&window.innerWidth<1000?4:index);btn.setAttribute('aria-current',selected?'page':'false');btn.classList.toggle('text-brand',selected);btn.classList.toggle('text-slate-400',!selected);btn.classList.toggle('dark:text-slate-500',!selected);});
+  btnIds.forEach((id,i)=>{const btn=$(id);if(!btn)return;const selected=tabIds[i]===tabId;btn.setAttribute('aria-current',selected?'page':'false');btn.classList.toggle('text-brand',selected);btn.classList.toggle('text-slate-400',!selected);btn.classList.toggle('dark:text-slate-500',!selected);});
   $('swipeContainer')?.scrollTo({top:0,behavior:'smooth'});haptic('tabSwitch');
 }
 
@@ -1344,6 +1344,22 @@ function receiptLines(rec) {
   ].filter(([, , cost]) => Number(cost) > 0);
   return lines.map(([name, detail, cost]) => `<div class="receipt-line"><div><span>${escapeHtml(String(name))}</span>${detail ? `<small>${detail}</small>` : ''}</div><b>${fmt.format(Number(cost))} ₴</b></div>`).join('') || '<p class="receipt-empty">Нарахувань немає.</p>';
 }
+function renderPaymentProgress(record) {
+  const total = Math.max(0, normalizeNumber(record?.total));
+  const visible = total > 0;
+  const paid = getPaidAmount(record);
+  // Only a settled account should ever display 100%.
+  const percent = visible && isRecordPaid(record) ? 100
+    : visible ? Math.min(99, Math.floor(100 * paid / total)) : 0;
+  $('paymentProgress').hidden = !visible;
+  $('paidRatio').value = percent;
+  $('paidPercent').textContent = !visible ? '' : percent === 100 ? 'Сплачено повністю'
+    : paid > 0 && percent === 0 ? 'Сплачено <1%' : 'Сплачено ' + percent + '%';
+  $('balanceTitle').textContent = record ? 'Залишилось сплатити' : 'Нарахувань ще немає';
+  $('receiptDetails').hidden = !record;
+  if (!record) $('receiptDetails').open = false;
+}
+
 function renderDashboard() {
   const hour=new Date().getHours();
   let greeting='Доброго дня!'; if(hour<6) greeting='Доброї ночі!'; else if(hour<12) greeting='Доброго ранку!'; else if(hour>=18) greeting='Доброго вечора!';
@@ -1353,6 +1369,7 @@ function renderDashboard() {
   if($('dashMonthLabel')) $('dashMonthLabel').textContent=new Date(curMonth+'-01').toLocaleString('uk-UA',{month:'long',year:'numeric'});
   const streak=getStreak(records); if($('streakValue')) $('streakValue').textContent=streak; renderStreakDots(streak);
   const curRec=records.find(r=>r.month===curMonth);
+  renderPaymentProgress(curRec);
   renderDashboardBillChange(curMonth);
   if($('dashCurrentMonth'))$('dashCurrentMonth').textContent=curRec?fmt.format(curRec.total)+' ₴':'—';
   if($('dashBalance'))$('dashBalance').textContent=curRec?fmt.format(getOutstandingAmount(curRec))+' ₴':'—';

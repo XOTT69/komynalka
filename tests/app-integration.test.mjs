@@ -602,3 +602,32 @@ test('single-zone is the default, explicit off wins, and a legacy two-zone recor
     assert.deepEqual(p.errors,[]);
   }finally{p.close();}
 });
+
+test('overview distinguishes missing, zero, partial and settled charges without rounding up',async()=>{
+  const {env}=environment({anna:legacyAccount(hash)});
+  const p=await page(env);
+  try {
+    await p.w.performLogin('anna',password,false);
+    const el=id=>p.w.document.getElementById(id);
+    for(const [record,percent,label] of [
+      [{total:100,paymentStatus:'partial',paidAmount:38},38,'Сплачено 38%'],
+      [{total:100,paymentStatus:'partial',paidAmount:99.99},99,'Сплачено 99%'],
+      [{total:100,paymentStatus:'partial',paidAmount:0.01},0,'Сплачено <1%'],
+      [{total:100,paymentStatus:'paid'},100,'Сплачено повністю'],
+      [{total:100,paymentStatus:'charged'},0,'Сплачено 0%'],
+      [{total:0},0,''],[undefined,0,'']
+    ]){
+      p.w.renderPaymentProgress(record);
+      assert.equal(el('paymentProgress').hidden,!record?.total);
+      assert.equal(el('paidRatio').value,percent);
+      assert.equal(el('paidPercent').textContent,label);
+      assert.equal(el('receiptDetails').hidden,!record);
+    }
+    for(const tab of ['History','Calc','Analytics','Settings','Dashboard']){
+      el('btnTab'+tab).click();
+      assert.ok(el('tab'+tab).classList.contains('tab-active'));
+      assert.equal(p.w.document.querySelector('#bottomNav [aria-current="page"]').id,'btnTab'+tab);
+      assert.equal(p.w.document.querySelectorAll('#bottomNav [aria-current="page"]').length,1);
+    }
+  } finally {p.close();}
+});

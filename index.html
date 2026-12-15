@@ -202,14 +202,20 @@
   <section id="monthlyMailActions" class="provider-month-actions" aria-label="Листи постачальникам" hidden></section>
   <div class="overview-workspace">
     <section class="dashboard-summary" aria-labelledby="balanceTitle">
-      <div class="summary-topline"><h3 id="balanceTitle">Квитанція за місяць</h3><button id="dashPaymentBtn" type="button" hidden>Внести оплату <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div>
-      <div id="dashReceipt" class="receipt-lines"></div>
-      <div class="summary-split">
-        <div><p class="summary-label">Нараховано</p><p id="dashCurrentMonth">—</p></div>
-        <div><p class="summary-label">Сплачено</p><p id="dashPaid">—</p></div>
-      </div>
-      <div class="receipt-due"><p>До сплати</p>
-      <p id="dashBalance">—</p>
+      <div class="balance-panel">
+        <div class="summary-topline">
+          <h3 id="balanceTitle">Залишилось сплатити</h3>
+          <button id="dashPaymentBtn" type="button" hidden>Позначити оплату <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+        </div>
+        <p id="dashBalance">—</p>
+        <div id="paymentProgress" hidden>
+          <progress id="paidRatio" aria-label="Сплачена частка нарахувань" max="100" value="0"></progress>
+          <span id="paidPercent"></span>
+        </div>
+        <div class="summary-split">
+          <div><p class="summary-label">Нараховано</p><p id="dashCurrentMonth">—</p></div>
+          <div><p class="summary-label">Сплачено</p><p id="dashPaid">—</p></div>
+        </div>
       </div>
       <button type="button" id="dashBillChange" class="dash-bill-change" hidden>
         <span><strong id="dashBillChangeTitle"></strong><small id="dashBillChangeDetail"></small></span>
@@ -219,6 +225,10 @@
         <p id="dashNextActionMeta" class="dashboard-next-meta"></p>
         <button id="dashAddBtn" type="button" class="primary-action"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Внести показники</span></button>
       </div>
+      <details id="receiptDetails">
+        <summary>Деталі нарахувань <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+        <div id="dashReceipt" class="receipt-lines"></div>
+      </details>
     </section>
     <section id="monthlyTasks" class="monthly-tasks" aria-labelledby="monthlyTasksTitle">
       <div class="section-heading"><h3 id="monthlyTasksTitle">Справи місяця</h3><span id="monthlyTasksCount" class="sr-only"></span></div>
@@ -714,13 +724,13 @@
   <div id="entrySaveDock" class="entry-savebar"><div><span>Разом за місяць</span><strong id="stickyTotal">0 ₴</strong></div><button type="submit" form="utilityForm" id="stickySaveBtn" disabled>Зберегти</button></div>
 
   <!-- Bottom Nav -->
-  <nav class="fixed bottom-0 left-0 right-0 w-full shrink-0 z-40 glass border-t border-slate-200 dark:border-white/10 pb-5" id="bottomNav">
+  <nav class="fixed bottom-0 left-0 right-0 w-full shrink-0 z-40 glass border-t border-slate-200 dark:border-white/10 pb-5" id="bottomNav" aria-label="Основна навігація">
     <p class="sidebar-brand"><img src="icon-192.png" alt="" width="28" height="28">Комуналка</p><div class="max-w-md mx-auto flex justify-around items-center px-4 pt-2.5 pb-1.5">
-      <button id="btnTabDashboard" aria-label="Огляд" class="nav-btn flex-1 flex flex-col items-center justify-center gap-0.5 text-brand active:scale-[0.92] transition-transform"><i class="fa-solid fa-house text-[20px]" aria-hidden="true"></i><span class="text-[9px] font-bold">Огляд</span></button>
-      <button id="btnTabCalc" aria-label="Показники" class="nav-btn flex-1 flex flex-col items-center justify-center gap-0.5 text-slate-400 dark:text-slate-500 active:scale-[0.92] transition-transform"><i class="fa-solid fa-calculator text-[20px]" aria-hidden="true"></i><span class="text-[9px] font-bold">Показники</span></button>
+      <button id="btnTabDashboard" aria-current="page" aria-label="Огляд" class="nav-btn flex-1 flex flex-col items-center justify-center gap-0.5 text-brand active:scale-[0.92] transition-transform"><i class="fa-solid fa-house text-[20px]" aria-hidden="true"></i><span class="text-[9px] font-bold">Огляд</span></button>
       <button id="btnTabHistory" aria-label="Історія" class="nav-btn flex-1 flex flex-col items-center justify-center gap-0.5 text-slate-400 dark:text-slate-500 active:scale-[0.92] transition-transform relative"><i class="fa-solid fa-clock-rotate-left text-[20px]" aria-hidden="true"></i><span class="text-[9px] font-bold">Історія</span><span id="debtBadge" class="hidden absolute -top-1 right-1/4 w-5 h-5 bg-red-500 text-white text-[9px] font-black rounded-full flex items-center justify-center shadow-lg badge-pulse" aria-label="Борг">0</span></button>
+      <button id="btnTabCalc" aria-label="Показники" class="nav-btn flex-1 flex flex-col items-center justify-center gap-0.5 text-slate-400 dark:text-slate-500 active:scale-[0.92] transition-transform"><i class="fa-solid fa-pen-to-square text-[20px]" aria-hidden="true"></i><span class="text-[9px] font-bold">Показники</span></button>
       <button id="btnTabAnalytics" aria-label="Аналітика" class="nav-btn flex-1 flex flex-col items-center justify-center gap-0.5 text-slate-400 dark:text-slate-500 active:scale-[0.92] transition-transform"><i class="fa-solid fa-chart-line text-[20px]" aria-hidden="true"></i><span class="text-[9px] font-bold">Аналітика</span></button>
-      <button id="btnTabSettings" aria-label="Налаштування" class="nav-btn flex-1 flex flex-col items-center justify-center gap-0.5 text-slate-400 dark:text-slate-500 active:scale-[0.92] transition-transform"><i class="fa-solid fa-gear text-[20px]" aria-hidden="true"></i><span class="text-[9px] font-bold">Ще</span></button>
+      <button id="btnTabSettings" aria-label="Ще та налаштування" class="nav-btn flex-1 flex flex-col items-center justify-center gap-0.5 text-slate-400 dark:text-slate-500 active:scale-[0.92] transition-transform"><i class="fa-solid fa-gear text-[20px]" aria-hidden="true"></i><span class="text-[9px] font-bold">Ще</span></button>
     </div>
   </nav>
 

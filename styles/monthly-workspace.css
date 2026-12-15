@@ -355,3 +355,105 @@
     overflow: hidden;
   }
 }
+
+/* Overview: put the amount and next action before the itemised bill. */
+#tabDashboard .dashboard-summary {
+  min-width: 0;
+  padding: 0 clamp(14px, 3vw, 22px) 6px;
+  border-radius: 22px;
+  box-shadow: 0 6px 24px rgb(14 40 98 / .055);
+}
+#tabDashboard .balance-panel {
+  margin-inline: clamp(-22px, -3vw, -14px);
+  padding: 14px clamp(16px, 3vw, 24px) 18px;
+  background: radial-gradient(ellipse at 100% 0%, #4867ed, transparent 65%),
+              linear-gradient(120deg, #172e9a, #284ed0);
+  color: white;
+  --balance-text: white;
+  --balance-muted: #e6edff;
+  --balance-line: rgb(255 255 255 / .26);
+}
+.dark #tabDashboard .balance-panel {
+  background: radial-gradient(ellipse at top right, #334f9d, transparent 70%), #182958;
+}
+#tabDashboard .summary-topline { flex-wrap: wrap; gap: 5px; }
+#tabDashboard #dashPaymentBtn {
+  background: rgb(0 12 70 / .22);
+  color: white;
+  padding: 5px 10px;
+  border-radius: 20px;
+}
+#tabDashboard #dashPaymentBtn:focus-visible { outline: 2px solid white; }
+#tabDashboard #dashBalance {
+  margin: 4px 0 12px;
+  color: white;
+  font-size: clamp(1.9rem, 8vw, 2.65rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#paymentProgress:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: .76rem;
+  font-weight: 600;
+}
+#paidRatio {
+  appearance: none;
+  min-width: 36px;
+  width: 0;
+  flex: 1;
+  height: 6px;
+  border: none;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgb(255 255 255 / .25);
+  accent-color: #74f3cf;
+}
+#paidRatio::-webkit-progress-bar { background: transparent; }
+#paidRatio::-webkit-progress-value { background: #74f3cf; border-radius: 99px; }
+#paidRatio::-moz-progress-bar { background: #74f3cf; border-radius: 99px; }
+#tabDashboard .summary-split > div:last-child { text-align: right; }
+#receiptDetails > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font-size: .89rem;
+  font-weight: 650;
+  color: var(--brand);
+  cursor: pointer;
+  list-style: none;
+}
+#receiptDetails summary::-webkit-details-marker { display: none; }
+#receiptDetails[open] > summary i { transform: rotate(180deg); }
+#receiptDetails .receipt-line { flex-wrap: wrap; gap: 4px 10px; padding-block: 8px; }
+#receiptDetails .receipt-line b { white-space: normal; overflow-wrap: anywhere; }
+#receiptDetails .receipt-line:last-child { border-bottom: 0; }
+#bottomNav .nav-btn.text-brand { background: var(--brand-light) !important; color: var(--brand) !important; }
+@media (max-width: 999px) {
+  #bottomNav > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.17fr 1.17fr .85fr;
+    padding-inline: 4px;
+    padding-top: 0;
+    gap: 2px;
+  }
+  #bottomNav #btnTabAnalytics { display: flex; }
+  #bottomNav .nav-btn { min-width: 0; padding-inline: 1px; }
+  #bottomNav .nav-btn span:not(#debtBadge) {
+    font-size: clamp(10px, 2.85vw, 12px) !important;
+    overflow-wrap: anywhere;
+  }
+  #bottomNav #btnTabCalc {
+    background: var(--action-bg) !important;
+    color: var(--action-text) !important;
+    border-radius: 16px;
+  }
+  #bottomNav #btnTabCalc[aria-current="page"] { box-shadow: inset 0 0 0 3px var(--brand-border); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bottomNav .nav-btn, #tabDashboard button { transition: none; }
+}
