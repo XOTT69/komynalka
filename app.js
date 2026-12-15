@@ -9,7 +9,7 @@ const APP_BUILD=document.querySelector('meta[name="app-build"]')?.content||'loca
 const APP_PUBLIC_URL = 'https://mykomunalka.pp.ua/';
 const optionalModules=new Map();
 function loadOptionalModule(name){
-  const modules={ai:'ai-chat.js',analytics:'analytics-workspace.js',image:'year-report-image.js',summary:'monthly-summary.js',providerMail:'provider-mail-ui.js',recovery:'recovery.js'};
+  const modules={onboarding:'onboarding-ui.js',ai:'ai-chat.js',analytics:'analytics-workspace.js',image:'year-report-image.js',summary:'monthly-summary.js',providerMail:'provider-mail-ui.js',recovery:'recovery.js'};
   if(!modules[name])return Promise.reject(new Error('UNKNOWN_MODULE'));
   if(!optionalModules.has(name))optionalModules.set(name,new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=modules[name];script.onload=()=>resolve();script.onerror=()=>{script.remove();optionalModules.delete(name);reject(new Error('MODULE_LOAD_FAILED'));};document.head.append(script);}));
   return optionalModules.get(name);
@@ -318,6 +318,7 @@ function updateDisplayName() {
   const accountEl = $('accountLoginDisplay');
   const inputEl   = $('displayNameInput');
   const greetEl   = $('userGreeting');
+  $('profileInitials').textContent=(displayName||sessionLogin||'•').trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toLocaleUpperCase('uk-UA');
   if (nameEl)    nameEl.textContent    = displayName || sessionLogin || '—';
   if (accountEl) accountEl.textContent = sessionLogin || '—';
   if (inputEl)   inputEl.value         = displayName;
@@ -539,8 +540,7 @@ function applyLiquidGlassLevel(value) {
 // =================== WELCOME ===================
 function showWelcome() {
   if(isGuest||addresses.some(address=>address.records?.length))return;
-  if(window.KomunalkaOnboarding){if(!readDeviceMeta().onboarding?.completed)openOnboarding();return;}
-  if(!localStorage.getItem('welcome_done'))$('welcomeTooltip')?.classList.remove('hidden');
+  if(!readDeviceMeta().onboarding?.completed)void openOnboarding();
 }
 function dismissWelcome() { localStorage.setItem('welcome_done', '1'); $('welcomeTooltip')?.classList.add('hidden'); }
 $('dismissWelcomeBtn')?.addEventListener('click',dismissWelcome);
@@ -824,6 +824,7 @@ function loadCurrentAddress(skipDraftSave=false) {
   prefs          = { ...defaultPrefs,    ...(addr.prefs    || {}), electroTwoZone:addressTwoZone(addr) };
   records        = addr.records        || [];
   customServices = addr.customServices || [...defaultCustomServices];
+  $('profileHomeName').textContent=addr.name;
   if ($('currentAddressDisplay')) $('currentAddressDisplay').textContent = addr.name + (isGuest ? ' (Гість)' : '');
   initAppUI();renderProviders();
   return true;
@@ -844,32 +845,95 @@ function syncCurrentAddress() {
   if (idx >= 0) { addresses[idx].tariffs = tariffs; addresses[idx].prefs = prefs; addresses[idx].records = records; addresses[idx].customServices = customServices; }
 }
 
-function openAddressModal()  { $('addressModal')?.classList.remove('hidden'); setTimeout(() => $('addressModalContent')?.classList.remove('translate-y-full'), 10); renderAddressModal(); }
-function closeAddressModal() { $('addressModalContent')?.classList.add('translate-y-full'); setTimeout(() => $('addressModal')?.classList.add('hidden'), 400); }
-$('addressHeaderTrigger')?.addEventListener('click', openAddressModal);
-$('closeAddressModalBtn')?.addEventListener('click', closeAddressModal);
-$('addressModal')?.addEventListener('click', (e) => { if (e.target === $('addressModal')) closeAddressModal(); });
+let addressEdit=null,addressTimer;
+function resetAddressEditor(){
+  addressEdit=null;
+  $('addressEditor').hidden=true;
+  $('addressName').value='';
+  $('addressError').textContent='';
+  $('addressName').removeAttribute('aria-invalid');
+}
+function openAddressModal(){
+  clearTimeout(addressTimer);
+  resetAddressEditor();
+  $('addressModal').classList.remove('hidden');
+  addressTimer=setTimeout(()=>$('addressModalContent').classList.remove('translate-y-full'),10);
+  renderAddressModal();
+}
+function closeAddressModal(){
+  clearTimeout(addressTimer);
+  resetAddressEditor();
+  $('addressModalContent').classList.add('translate-y-full');
+  addressTimer=setTimeout(()=>$('addressModal').classList.add('hidden'),400);
+}
+$('addressHeaderTrigger').onclick=openAddressModal;
+$('profileHomes').onclick=openAddressModal;
+$('closeAddressModalBtn').onclick=closeAddressModal;
+$('addressModal').onclick=e=>{if(e.target===e.currentTarget)closeAddressModal();};
 
-$('addAddressBtn')?.addEventListener('click', () => {
-  if(!requireEdit('У режимі перегляду не можна додавати об’єкти'))return;
-  if (KomunalkaAddresses.active(addresses).length >= MAX_ADDRESSES_FREE) { showToast(`Максимум ${MAX_ADDRESSES_FREE} активні адреси`, '⚠️'); return; }
-  if (addresses.length >= MAX_ADDRESSES_TOTAL) { showToast('В архіві вже забагато адрес. Видаліть непотрібну назавжди.', '⚠️'); return; }
-  const name = prompt("Назва об'єкту:");
-  if (name && name.trim()) {
-    if(!saveDraft()){showToast('Адресу не додано: чернетка ще не збережена','⚠️');return;}
-    syncCurrentAddress();
-    const newId = 'addr_' + Date.now();
-    addresses.push({ id: newId, name: name.trim(), tariffs:{...defaultTariffs}, prefs:{...defaultPrefs}, records:[], customServices:[{ id:"s1", name:"Квартплата", defaultSum:"" }] });
-    currentAddressId = newId;
-    loadCurrentAddress(true); syncToCloud(); closeAddressModal(); showToast("Додано"); checkNewAchievements();
+function editAddressName(address=null){
+  if(!requireEdit())return;
+  resetAddressEditor();
+  addressEdit={store:activeStore,current:currentAddressId,id:address?.id,original:address?.name};
+  $('addressLabel').textContent=address?'Нова назва житла':'Як назвати житло?';
+  $('addressSubmit').textContent=address?'Зберегти':'Додати адресу';
+  $('addressName').value=address?.name||'';
+  $('addressEditor').hidden=false;
+  $('addressModalContent').scrollTop=0;
+  $('addressName').focus();
+  $('addressName').select();
+}
+$('addAddressBtn').onclick=()=>editAddressName();
+$('addressCancel').onclick=()=>{
+  const id=addressEdit?.id;
+  resetAddressEditor();
+  const button=[...$('addressListModal').querySelectorAll('.addr-edit')].find(b=>b.dataset.id===String(id));
+  (button||$('addAddressBtn')).focus();
+};
+$('addressEditor').onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();$('addressCancel').click();}
+};
+$('addressEditor').onsubmit=e=>{
+  e.preventDefault();
+  const edit=addressEdit;
+  if(!edit||!requireEdit()||edit.store!==activeStore||edit.current!==currentAddressId){closeAddressModal();return;}
+  const name=$('addressName').value.trim(),active=KomunalkaAddresses.active(addresses);
+  const fail=message=>{$('addressError').textContent=message;$('addressName').setAttribute('aria-invalid','true');$('addressName').focus();};
+  if(!name||name.length>120)return fail('Введіть назву до 120 символів.');
+  const adding=edit.id===undefined;
+  const target=active.find(a=>a.id===edit.id);
+  if(!adding&&(!target||target.name!==edit.original))return fail('Адресу вже змінено. Відкрийте список ще раз.');
+  if(active.some(a=>a!==target&&a.name.trim().localeCompare(name,'uk',{sensitivity:'accent'})===0))return fail('Така назва вже є. Виберіть іншу.');
+  if(adding&&(active.length>=MAX_ADDRESSES_FREE||addresses.length>=MAX_ADDRESSES_TOTAL))return fail('Досягнуто ліміту адрес. Перевірте активні адреси й архів.');
+  if(!saveDraft())return fail('Не вдалося зберегти чернетку показників.');
+  const previous=addresses;
+  addresses=addresses.map(a=>({...a}));
+  syncCurrentAddress();
+  if(adding){
+    currentAddressId='addr_'+Date.now();
+    addresses.push({id:currentAddressId,name,tariffs:{...defaultTariffs},prefs:{...defaultPrefs},records:[],customServices:[{id:'s1',name:'Квартплата',defaultSum:''}]});
+  }else addresses[previous.indexOf(target)].name=name;
+  if(!saveToLocal()){
+    addresses=previous;currentAddressId=edit.current;
+    return fail('Не вдалося зберегти назву на пристрої. Спробуйте ще раз.');
   }
-});
+  resetAddressEditor();
+  if(adding){
+    loadCurrentAddress(true);closeAddressModal();checkNewAchievements();
+  }else{
+    if(target.id===currentAddressId)$('profileHomeName').textContent=$('currentAddressDisplay').textContent=name;
+    renderAddressModal();
+  }
+  setSyncState('pending');void flushSync();
+  showToast(adding?'Адресу додано':'Назву збережено');
+};
 
 function renderAddressModal() {
   const list = $('addressListModal'); if (!list) return;
   const active = KomunalkaAddresses.active(addresses), archived = KomunalkaAddresses.archived(addresses);
   const summary = $('addressModalSummary');
   if (summary) summary.textContent = `${active.length} ${active.length===1?'активна':'активні'}${archived.length?` · ${archived.length} в архіві`:''}`;
+  $('addAddressBtn').disabled=active.length>=MAX_ADDRESSES_FREE||addresses.length>=MAX_ADDRESSES_TOTAL||!canEditData();
   const activeCards = active.map(a => `<div class="address-card ${String(a.id)===String(currentAddressId)?'is-current':''}" data-addr-id="${escapeAttr(a.id)}" role="button" tabindex="0" aria-label="Відкрити адресу ${escapeAttr(a.name)}"><span class="address-card-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span><span class="address-card-copy"><strong>${escapeHtml(a.name)}</strong><small>${String(a.id)===String(currentAddressId)?'Відкрита зараз':'Торкніться, щоб відкрити'}</small></span><span class="address-card-actions"><button type="button" class="addr-edit" data-id="${escapeAttr(a.id)}" aria-label="Перейменувати ${escapeAttr(a.name)}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button><button type="button" class="addr-archive" data-id="${escapeAttr(a.id)}" aria-label="Архівувати ${escapeAttr(a.name)}" ${active.length<=1?'disabled':''}><i class="fa-solid fa-box-archive" aria-hidden="true"></i></button></span></div>`).join('');
   const archivedCards = archived.map(a => `<div class="address-card is-archived" data-archived-id="${escapeAttr(a.id)}"><span class="address-card-icon"><i class="fa-solid fa-box-archive" aria-hidden="true"></i></span><span class="address-card-copy"><strong>${escapeHtml(a.name)}</strong><small>Історію та налаштування збережено</small></span><span class="address-card-actions"><button type="button" class="addr-restore" data-id="${escapeAttr(a.id)}" aria-label="Відновити ${escapeAttr(a.name)}"><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i></button><button type="button" class="addr-del" data-id="${escapeAttr(a.id)}" aria-label="Видалити ${escapeAttr(a.name)} назавжди"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></span></div>`).join('');
   list.innerHTML = `<section class="address-section"><div class="address-section-title"><span>Активні</span><small>${active.length} з ${MAX_ADDRESSES_FREE}</small></div><div class="address-card-list">${activeCards}</div></section>${archived.length?`<section class="address-section address-archive-section"><div class="address-section-title"><span>Архів</span><small>Нагадування призупинено</small></div><div class="address-card-list">${archivedCards}</div></section>`:''}`;
@@ -879,10 +943,10 @@ function renderAddressModal() {
       if(selectAddress(el.dataset.addrId)){syncToCloud();closeAddressModal();}
     };
     el.addEventListener('click', open);
-    el.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();open(e);} });
+    el.addEventListener('keydown', e => { if(e.target===el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open(e);} });
   });
-  list.querySelectorAll('.addr-edit').forEach(btn => {
-    btn.addEventListener('click', (e) => { e.stopPropagation(); if(!requireEdit('У режимі перегляду не можна перейменовувати об’єкти'))return; const addr = addresses.find(a => String(a.id)===btn.dataset.id); const name = prompt("Нова назва:", addr.name); if (name&&name.trim()) { addr.name=name.trim(); saveToLocal(); renderAddressModal(); if (btn.dataset.id===String(currentAddressId)) $('currentAddressDisplay').textContent=addr.name; syncToCloud(); } });
+  list.querySelectorAll('.addr-edit').forEach(btn=>{
+    btn.onclick=e=>{e.stopPropagation();const address=active.find(a=>String(a.id)===btn.dataset.id);if(address)editAddressName(address);};
   });
   list.querySelectorAll('.addr-archive').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -3322,10 +3386,15 @@ $('utilityForm')?.addEventListener('invalid',e=>{const detail=e.target.closest('
 
 // =================== FIRST ACCOUNT SETUP ===================
 let onboardingUI=null;
-function openOnboarding(){
+async function openOnboarding(){
   if(!requireEdit()||!activeStore)return;
   if(records.length){showToast('Облік уже налаштований. Зміни доступні у налаштуваннях адреси.','ℹ️');switchTab('tabSettings');openSettingsPanel('home');return;}
-  if(!window.KomunalkaOnboarding)return;
+  if(!window.KomunalkaOnboarding){
+    const store=activeStore,address=currentAddressId;
+    try{await loadOptionalModule('onboarding');}
+    catch{if(store===activeStore)showToast('Не вдалося завантажити налаштування. Спробуйте ще раз.','⚠️');return;}
+    if(store!==activeStore||address!==currentAddressId||records.length||!canEditData())return;
+  }
   if(!onboardingUI)onboardingUI=KomunalkaOnboarding.create({
     owner:()=>sessionLogin,address:()=>currentAddressSnapshot(),progress:()=>readDeviceMeta().onboarding,
     provider:()=>{

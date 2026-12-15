@@ -500,11 +500,11 @@ test('first setup resumes per account and only changes an empty address after fi
     await p.w.performLogin('anna',password,false);const d=p.w.document,form=d.getElementById('onboardingForm');assert.ok(d.getElementById('onboardingDialog').hasAttribute('open'));
     const name=form.elements.namedItem('name');name.value='Моя квартира';name.dispatchEvent(new p.w.Event('input',{bubbles:true}));
     for(const key of ['showElectro','showGas','showHotWater']){const control=form.elements.namedItem(key);control.checked=false;control.dispatchEvent(new p.w.Event('input',{bubbles:true}));}
-    d.getElementById('onboardingNext').click();assert.equal(d.getElementById('onboardingStep').textContent,'Крок 2 із 3');assert.equal(form.elements.namedItem('water').value,'99');
+    d.getElementById('onboardingNext').click();assert.equal(d.getElementById('onboardingStep').textContent,'Крок 2 із 3');assert.match(d.getElementById('setupRecap').textContent,/Моя квартира.*Вода/);assert.equal(form.elements.namedItem('water').value,'99');
     form.elements.namedItem('water').value='56.7';form.elements.namedItem('water').dispatchEvent(new p.w.Event('input',{bubbles:true}));d.getElementById('onboardingLater').click();
     assert.equal(JSON.parse(p.storage()['komynalka_account_v1:anna']).local.addresses[0].name,'Мій дім');stored=p.storage();assert.deepEqual(p.errors,[]);
   }finally{p.close();}
-  const reopened=await page(env,stored);try{await delay(80);const d=reopened.w.document,form=d.getElementById('onboardingForm');assert.equal(d.getElementById('onboardingStep').textContent,'Крок 2 із 3');assert.equal(form.elements.namedItem('water').value,'56.7');d.getElementById('onboardingNext').click();assert.equal(d.getElementById('onboardingStep').textContent,'Крок 3 із 3');form.elements.namedItem('wPrev').value='267';form.elements.namedItem('waterEmail').value='water@example.invalid';form.elements.namedItem('waterAccount').value='000042';form.elements.namedItem('wPrev').dispatchEvent(new reopened.w.Event('input',{bubbles:true}));d.getElementById('onboardingNext').click();await delay(80);const data=JSON.parse(reopened.storage()['komynalka_account_v1:anna']).local;assert.equal(data.addresses[0].name,'Моя квартира');assert.equal(data.addresses[0].tariffs.water,56.7);assert.equal(data.addresses[0].tariffs.customField,'keep');assert.equal(data.addresses[0].records.length,0);assert.equal(data.accountSettings.providerCards['address:home']['service:water'].account,'000042');assert.equal(d.getElementById('wPrev').value,'267');assert.equal(d.getElementById('onboardingDialog').hasAttribute('open'),false);assert.equal(d.getElementById('tabCalc').classList.contains('tab-active'),true);assert.deepEqual(reopened.errors,[]);}finally{reopened.close();}
+  const reopened=await page(env,stored);try{await delay(80);const d=reopened.w.document,form=d.getElementById('onboardingForm');assert.equal(d.getElementById('onboardingStep').textContent,'Крок 2 із 3');assert.match(d.getElementById('setupRecap').textContent,/Моя квартира.*Вода/);assert.equal(form.elements.namedItem('water').value,'56.7');d.getElementById('onboardingNext').click();assert.equal(d.getElementById('onboardingStep').textContent,'Крок 3 із 3');form.elements.namedItem('wPrev').value='267';form.elements.namedItem('waterEmail').value='water@example.invalid';form.elements.namedItem('waterAccount').value='000042';form.elements.namedItem('wPrev').dispatchEvent(new reopened.w.Event('input',{bubbles:true}));d.getElementById('onboardingNext').click();await delay(80);const data=JSON.parse(reopened.storage()['komynalka_account_v1:anna']).local;assert.equal(data.addresses[0].name,'Моя квартира');assert.equal(data.addresses[0].tariffs.water,56.7);assert.equal(data.addresses[0].tariffs.customField,'keep');assert.equal(data.addresses[0].records.length,0);assert.equal(data.accountSettings.providerCards['address:home']['service:water'].account,'000042');assert.equal(d.getElementById('wPrev').value,'267');assert.equal(d.getElementById('onboardingDialog').hasAttribute('open'),false);assert.equal(d.getElementById('tabCalc').classList.contains('tab-active'),true);assert.deepEqual(reopened.errors,[]);}finally{reopened.close();}
 });
 
 test('setup cannot overwrite another account or a changed address',async()=>{
@@ -550,7 +550,7 @@ test('complete account export includes latest local changes and drafts even when
  const {env}=environment({anna:legacyAccount(hash)}),p=await page(env);try{
   await p.w.performLogin('anna',password,false);p.w.__download=null;p.w.downloadBlob=content=>{p.w.__download=JSON.parse(content)};
   const fetch=p.w.fetch;p.w.fetch=async(url,options)=>{const body=JSON.parse(options?.body||'{}');if(Array.isArray(body.addresses))return new Response('{"success":false}',{status:503});return fetch(url,options);};
-  p.w.prompt=()=>'Локальна нова назва';p.w.openAddressModal();p.w.document.querySelector('.addr-edit').click();
+  p.w.openAddressModal();p.w.document.querySelector('.addr-edit').click();p.w.document.getElementById('addressName').value='Локальна нова назва';p.w.document.getElementById('addressSubmit').click();
   await p.w.exportCompleteAccount();assert.equal(p.w.__download.data.addresses[0].name,'Локальна нова назва');assert.equal(p.w.__download.data.addresses[0].records[0].customField,'preserve');assert.equal(p.w.__download.recovery.pending,true);assert.ok(Array.isArray(p.w.__download.localDrafts));assert.deepEqual(p.errors,[]);
  }finally{p.close();}
 });
@@ -697,5 +697,62 @@ test('analytics uses calendar ranges, excludes ambiguous bills and preserves pay
     el('analyticsPlotButtons').firstElementChild.click();
     assert.equal(el('billSelectedPeriod').value,'range-5');
     assert.deepEqual(p.errors,[]);
+  }finally{p.close();}
+});
+
+test('profile address editor rejects blanks and duplicate names, supports cancel, rename and adding a home',async()=>{
+  const {env}=environment({anna:legacyAccount(hash)}),p=await page(env);
+  try{
+    await p.w.performLogin('anna',password,false);
+    const d=p.w.document,el=id=>d.getElementById(id);
+    const snapshot=()=>JSON.parse(p.storage()['komynalka_account_v1:anna']).local;
+    const initial=snapshot().addresses[0];
+    el('btnTabSettings').click();
+    el('profileHomes').click();
+    assert.equal(el('profileHomeName').textContent,initial.name);
+    el('addAddressBtn').click();
+    for(const name of ['   ',initial.name.toUpperCase()]){
+      el('addressName').value=name;
+      el('addressSubmit').click();
+      assert.ok(el('addressError').textContent);
+      assert.equal(snapshot().addresses.length,1);
+    }
+    el('addressCancel').click();
+    assert.equal(el('addressEditor').hidden,true);
+    d.querySelector('.addr-edit').click();
+    el('addressName').value='  Дім <тест>  ';
+    el('addressSubmit').click();
+    assert.equal(el('profileHomeName').textContent,'Дім <тест>');
+    assert.equal(el('addressListModal').querySelector('тест'),null);
+    el('addAddressBtn').click();
+    el('addressName').value='Дача';
+    el('addressSubmit').click();
+    const state=snapshot();
+    assert.equal(state.addresses.length,2);
+    assert.deepEqual(state.addresses[0].records,initial.records);
+    assert.equal(state.currentAddressId,state.addresses[1].id);
+    assert.equal(el('profileHomeName').textContent,'Дача');
+    assert.deepEqual(p.errors,[]);
+  }finally{p.close();}
+});
+
+test('failed device write rolls back a renamed or new address without closing the form',async()=>{
+  const {env}=environment({anna:legacyAccount(hash)}),p=await page(env);
+  try{
+    await p.w.performLogin('anna',password,false);
+    const d=p.w.document,el=id=>d.getElementById(id),before=JSON.stringify(p.w.accountSnapshot());
+    p.w.openAddressModal();
+    const save=p.w.saveToLocal;
+    p.w.saveToLocal=()=>false;
+    for(const button of [d.querySelector('.addr-edit'),el('addAddressBtn')]){
+      button.click();
+      el('addressName').value='Дача';
+      el('addressSubmit').click();
+      assert.match(el('addressError').textContent,/пристрої/);
+      assert.equal(JSON.stringify(p.w.accountSnapshot()),before);
+      assert.equal(el('addressEditor').hidden,false);
+      el('addressCancel').click();
+    }
+    p.w.saveToLocal=save;
   }finally{p.close();}
 });
