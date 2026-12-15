@@ -34,9 +34,17 @@ const home=addresses=>addresses.find(address=>address.id==='demo-home');
       if(await control.isChecked()!==enabled)await page.locator('label:has(#prefElectroTwoZone)').click();
       assert.equal(await control.isChecked(),enabled);
       assert.equal(await page.locator('#prefElectroTwoZoneStatus').textContent(),enabled?'Увімкнено':'Вимкнено');
+      const save=page.locator('#saveSettingsBtn');
+      await save.scrollIntoViewIfNeeded();
+      await save.evaluate(button=>{
+        button.dataset.testClicked='no';
+        button.addEventListener('click',()=>{button.dataset.testClicked='yes';},{once:true});
+      });
       const saved=page.waitForResponse(response=>mutation(response)&&
         home(response.request().postDataJSON().addresses)?.prefs.electroTwoZone===enabled);
-      await page.locator('#saveSettingsBtn').click();
+      await save.click();
+      assert.equal(await save.getAttribute('data-test-clicked'),'yes','Settings button did not receive click');
+      assert.equal(await control.isChecked(),enabled,'Mode changed during save');
       const response=await saved;
       assert.equal((await response.json()).success,true);
       assert.equal(home(response.request().postDataJSON().addresses).prefs.electroTwoZone,enabled);
@@ -76,6 +84,8 @@ const home=addresses=>addresses.find(address=>address.id==='demo-home');
     // A response can arrive before the client has applied the acknowledged
     // snapshot and refreshed the controls. Wait for that state, not a timer.
     await page.locator('#syncDotHeader.synced').waitFor({state:'attached'});
+    // Wait for the interactive post-save notification to leave the viewport.
+    await page.locator('#toast.opacity-0').waitFor({state:'attached'});
     await setMode(true);
     const reloaded=await open();
     assert.equal(reloaded.prefs.electroTwoZone,true);
