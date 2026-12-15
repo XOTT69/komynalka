@@ -48,6 +48,123 @@
       finally{button.disabled=false;}
     };
   }
+  const services={wCur:'water',hwCur:'hotWater',dCur:'electro',nCur:'electro',gCur:'gas'};
+  const unit=key=>services[key]==='electro'?'кВт·год':'м³';
+  const amount=(key,value)=>String(value).replace('.',',')+' '+unit(key);
+  const sameAddress=(a,b)=>String(a)===String(b);
+  function findHome(id){
+    const home=addresses.find(a=>sameAddress(a.id,id)&&!a.archivedAt);
+    if(!home)return null;
+    return sameAddress(currentAddressId,id)?currentAddressSnapshot():home;
+  }
+  function latestReadings(events){
+    const groups=new Map();
+    // The server returns newest first, including corrections made in the same minute.
+    for(const e of events){
+      if(e.type!=='reading'||!Object.hasOwn(services,e.meter)||!Number.isFinite(e.reading)||e.reading<0||
+         !/^20\d\d-(0[1-9]|1[0-2])$/.test(e.month))continue;
+      const key=JSON.stringify([String(e.addressId),e.month]);
+      if(!groups.has(key))groups.set(key,new Map());
+      const group=groups.get(key);
+      if(!group.has(e.meter))group.set(e.meter,e);
+    }
+    return groups;
+  }
+  function inspect(home,month,key){
+    const service=services[key],config={...defaultPrefs,...home.prefs};
+    const enabled=config[{water:'showWater',hotWater:'showHotWater',electro:'showElectro',gas:'showGas'}[service]]
+      &&(key!=='nCur'||addressTwoZone(home));
+    const record=home.records?.find(r=>r.month===month);
+    const saved=KomunalkaModel.entered(record,key,service)&&(key!=='nCur'||hasRecordedNightZone(record))?record[key]:'';
+    const draft=activeStore.draft(home.id,month);
+    const value=String(draft?.[key]??saved);
+    const locked=!['owner','edit'].includes(config.familyRole);
+    return {enabled,locked,value,saved:String(saved),draft:draft?.[key]!==undefined};
+  }
+  function reviewReadings(events,api,reload){
+    const groups=latestReadings(events);
+    let panel;
+    for(const [key,group] of groups){
+      const {addressId,month}=group.values().next().value;
+      const home=findHome(addressId);
+      if(!home)continue;
+      const rows=[];
+      for(const event of group.values()){
+        const state=inspect(home,month,event.meter);
+        if(state.value!==''&&Number(state.value)===event.reading)continue;
+        rows.push({event,state});
+      }
+      if(!rows.length)continue;
+      if(!panel){
+        panel=card('Отримані показники');
+        el(panel,'p','Для кожного лічильника показано останнє значення за місяць. Перенесіть вибране в чернетку й перевірте суму перед збереженням.');
+      }
+      const block=el(panel,'div',null,'family-review');
+      el(block,'strong',home.name+' · '+providerPeriodLabel(month));
+      const choices=[];
+      for(const {event,state} of rows){
+        const {meter,reading,name,at}=event;
+        const line=el(block,'label',null,'family-choice');
+        const check=el(line,'input');check.type='checkbox';check.value=meter;
+        const copy=el(line,'span');
+        el(copy,'strong',meters[meter]+' · '+amount(meter,reading));
+        el(copy,'small',name+' · '+date(at));
+        check.disabled=state.locked||!state.enabled;
+        if(check.disabled){
+          el(copy,'small',state.locked?'Режим перегляду':'Лічильник вимкнено для цієї адреси');
+          continue;
+        }
+        if(state.value!==''){
+          el(copy,'small',(state.draft?'У чернетці вже є ':'Збережено ')+amount(meter,state.value)+'. Виберіть, щоб замінити в чернетці.','family-conflict');
+        }else if(state.draft||state.saved!==''){
+          el(copy,'small','Поле очищено в чернетці. Виберіть, щоб заповнити.');
+        }else check.checked=true;
+        choices.push({event,state,check});
+      }
+      if(!choices.length)continue;
+      const selected=()=>choices.filter(item=>item.check.checked);
+      button(block,'Перенести в розрахунок',async()=>{
+        const picked=selected();
+        if(!picked.length||!saveDraft())return;
+        const fresh=latestReadings((await api('list')).events).get(key);
+        if(choices.some(item=>item.check.checked!==picked.includes(item))){
+          showToast('Вибір змінився. Підтвердьте його ще раз.','ℹ️');return;
+        }
+        const target=findHome(addressId);
+        if(!target||picked.some(({event,state})=>{
+          const latest=fresh?.get(event.meter);
+          const next=inspect(target,month,event.meter);
+          return !latest||latest.at!==event.at||latest.reading!==event.reading||latest.name!==event.name||
+            next.locked||!next.enabled||next.value!==state.value||next.saved!==state.saved||next.draft!==state.draft;
+        })){
+          showToast('Дані змінилися. Перевірте оновлений список.','⚠️');return reload();
+        }
+        if(!sameAddress(currentAddressId,addressId)&&!selectAddress(target.id))return;
+        if(!sameAddress(currentAddressId,addressId)||!requireEdit()||!saveDraft())return;
+        $('monthInput').value=month;switchTab('tabCalc');
+        if(draftContext?.month!==month||!sameAddress(draftContext.address,addressId)||!$('tabCalc').classList.contains('tab-active'))return;
+        const fields=activeMeterGroups().flatMap(g=>g.fields);
+        for(const {event:{meter,reading},state} of picked){
+          const input=$(meter),previous=$(meter.replace('Cur','Prev'));
+          if(!fields.includes(meter)||input.disabled||input.value!==state.value){
+            showToast('Форма змінилася. Перевірте показники ще раз.','⚠️');return;
+          }
+          if(previous.value!==''&&reading<Number(previous.value)){
+            focusEntryField(input);
+            showToast(meters[meter]+' · показник менший за попередній. Перевірте заміну лічильника.','⚠️');return;
+          }
+        }
+        for(const {event:{meter,reading}} of picked)$(meter).value=String(reading);
+        draftDirty=true;calculatePreview();updateSmartBadges();renderEntryProgress();
+        focusEntryField($(picked[0].event.meter));
+        if(saveDraft())showToast('Показники в чернетці. Перевірте розрахунок перед збереженням.','✅');
+        else showToast('Не вдалося записати чернетку. Не закривайте форму.','⚠️');
+      },'primary');
+      const action=block.lastElementChild;
+      const update=()=>{action.disabled=!selected().length;};
+      block.addEventListener('change',update);update();
+    }
+  }
   function clearInvite(){
     familyInvite=null;
     try{sessionStorage.removeItem('familyInvite');}catch{}
@@ -90,6 +207,8 @@
           button(shared,item.label+'  ›',()=>view(item),'primary');
         }
       }
+      try{reviewReadings(data.events,api,reload);}
+      catch{el(root,'p','Не вдалося перевірити локальні чернетки. Отримані показники доступні в журналі.');}
       const manage=card('Мої адреси');
       const homes=addresses.filter(a=>!a.archivedAt);
       if(homes.length){
@@ -126,10 +245,27 @@
       if(data.events.length){
         const log=card('Останні дії');
         for(const e of data.events){
-          const action={accept:'Прийнято запрошення',leave:'Учасник вийшов',revoke:'Доступ відкликано',role:'Нова роль · '+roles[e.role],paid:'Позначено оплаченою суму '+money(e.total)+' за '+e.month,reading:meters[e.meter]+' · '+e.reading+' за '+e.month}[e.type];
+          const action={accept:'Прийнято запрошення',leave:'Учасник вийшов',revoke:'Доступ відкликано',role:'Нова роль · '+roles[e.role],paid:'Позначено оплаченою суму '+money(e.total)+' за '+e.month,reading:meters[e.meter]+' · '+amount(e.meter,e.reading)+' за '+e.month}[e.type];
           const row=el(log,'div',null,'family-event');
           el(row,'strong',[title(e.addressId),e.name].filter(Boolean).join(' · '));
           el(row,'p',action+' · '+date(e.at));
+          if(e.type==='reading'){
+            const home=findHome(e.addressId);
+            if(home&&Object.hasOwn(services,e.meter)){
+              let state;
+              try{state=inspect(home,e.month,e.meter);}catch{continue;}
+              if(state.saved!==''&&Number(state.saved)===e.reading){
+                el(row,'small','Збігається зі збереженим показником');
+              }else if(state.draft&&state.value!==''&&Number(state.value)===e.reading&&state.enabled&&!state.locked){
+                button(row,'Відкрити чернетку',()=>{
+                  const target=findHome(e.addressId);
+                  if(!target||!saveDraft())return;
+                  if(!sameAddress(currentAddressId,target.id)&&!selectAddress(target.id))return;
+                  if(sameAddress(currentAddressId,target.id))openMonthlyEntry(e.meter,e.month);
+                });
+              }
+            }
+          }
         }
       }
       button(root,'Оновити список',reload);

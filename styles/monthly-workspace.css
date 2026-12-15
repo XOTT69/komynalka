@@ -660,3 +660,11 @@
 .dark #familyContent button.danger{color:#ff97a5}
 #familyContent button:disabled{opacity:.55}
 #familyContent .family-event{padding-top:10px;border-top:1px solid #8594a733}
+#familyContent .family-review{display:grid;gap:12px;border-top:1px solid #8594a744;padding-top:16px}
+#familyContent .family-choice{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #8594a744;border-radius:16px;cursor:pointer}
+#familyContent .family-choice:has(:checked){background:#3977ee0d;border-color:#3977ee66}
+#familyContent .family-choice input{flex:0 0 20px;width:20px;height:20px;min-height:20px;accent-color:#285bd7;padding:0}
+#familyContent .family-choice span{display:grid;gap:4px}
+#familyContent small{font-size:12px;line-height:1.45;font-weight:500;opacity:.82}
+#familyContent .family-conflict{color:#96530a;opacity:1}
+.dark #familyContent .family-conflict{color:#ffca80}
