@@ -504,3 +504,63 @@
 #historyResults dt { font-size: .77rem; color: var(--ui-muted); }
 #historyResults dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; font-weight: 700; overflow-wrap: anywhere; }
 #resultDue { color: var(--brand); }
+
+#analyticsCard > section { min-width: 0; }
+.trend-header, #trendServices li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+#trendRange { display: flex; gap: 3px; background: var(--ui-soft); padding: 3px; border-radius: 15px; }
+#trendRange button {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: .82rem;
+  font-weight: 650;
+  color: var(--ui-muted);
+  padding-inline: 12px;
+}
+#trendRange button[aria-pressed="true"] { background: var(--action-bg); color: var(--action-text); }
+#trendPeriod, #trendCoverage, #trendStats dt { color: var(--ui-muted); font-size: .8rem; }
+#trendPeriod, #trendCoverage { margin-top: 9px; }
+#trendStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,7rem),1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+#trendStats dd, #trendServices strong {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+#trendStats dd { font-size: clamp(1rem, 2.2vw, 1.35rem); }
+#trendTotal { color: var(--brand); }
+#trendPaid { color: var(--ui-success); }
+#analyticsMonthDetail:not([hidden]) {
+  padding: 8px 12px;
+  background: var(--ui-soft);
+  border-radius: 14px;
+}
+#analyticsMonthTotal { font-weight: 650; color: var(--ui-text); }
+#trendBreakdown { margin-top: 20px; }
+#trendBreakdown h4 { font-weight: 700; }
+#trendServices { display: grid; gap: 14px; margin-top: 12px; }
+#trendServices li { font-size: .87rem; }
+#trendServices progress {
+  width: 100%;
+  height: 7px;
+  appearance: none;
+  border: 0;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--ui-soft);
+}
+#trendServices progress::-webkit-progress-bar { background: var(--ui-soft); }
+#trendServices progress::-webkit-progress-value { background: var(--brand); border-radius: 9px; }
+#trendServices progress::-moz-progress-bar { background: var(--brand); border-radius: 9px; }
+@media (min-width: 760px) {
+  #trendServices { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 26px; }
+}

@@ -43,7 +43,7 @@ test('targeted reminders choose a saved letter or the exact service field and ke
   assert.deepEqual(p.errors,[]);
  }finally{p.close();}
 });
-async function page(env,stored={},offline=false,suffix="",fetchFault=null,googleSetup=null){
+async function page(env,stored={},offline=false,suffix="",fetchFault=null,googleSetup=null,extraSource=""){
   const errors=[],navigations=[];const console=new VirtualConsole();console.on('jsdomError',e=>{if(e.message.includes('navigation'))navigations.push(e.message);else errors.push(e.message);});
   const dom=new JSDOM(html,{url:'https://komynalka.vercel.app'+suffix,runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:console});const w=dom.window;
   w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;Object.defineProperty(w,'crypto',{value:webcrypto});Object.defineProperty(w.navigator,'onLine',{value:!offline,configurable:true});
@@ -59,7 +59,7 @@ async function page(env,stored={},offline=false,suffix="",fetchFault=null,google
   w.fetch=async(url,options={})=>{if(offline||fetchFault==='reject')throw new TypeError('fetch failed');if(typeof fetchFault==='function')return fetchFault(url,options,originalFetch);if(typeof fetchFault==='number')return new Response('Test server unavailable',{status:fetchFault});if(fetchFault==='invalid-json')return new Response('invalid server response');return originalFetch(url,options);};
   for(const [key,value] of Object.entries(stored))w.localStorage.setItem(key,value);
   if(googleSetup)googleSetup(w,auth);
-  w.eval(sources.join('\n')+'\nwindow.__disposeTestPage=()=>{activeStore=null;activeDrain=null;authAttempt++;};window.__interruptUpdateCheck=(mode)=>{pendingServiceWorker={state:"installed"};updateManager={check:async()=>Boolean(mode),current:()=>mode==="missing"?null:{state:"installed",postMessage(){throw new Error("test transport error");}}};showUpdateBanner();};');
+  w.eval(sources.join('\n')+'\n'+extraSource+'\nwindow.__disposeTestPage=()=>{activeStore=null;activeDrain=null;authAttempt++;};window.__interruptUpdateCheck=(mode)=>{pendingServiceWorker={state:"installed"};updateManager={check:async()=>Boolean(mode),current:()=>mode==="missing"?null:{state:"installed",postMessage(){throw new Error("test transport error");}}};showUpdateBanner();};');
   await delay(30);
   return {w,errors,navigations,close:()=>{
     // Browser navigation discards callbacks from the old document. JSDOM.close()
@@ -671,4 +671,31 @@ test('history totals cover all matches, respect search and reset without modifyi
     assert.equal(amount('resultDue'),5095);
     assert.equal(el('resetHistory').hidden,true);
   } finally {p.close();}
+});
+
+test('analytics uses calendar ranges, excludes ambiguous bills and preserves payment totals',async()=>{
+  const account=legacyAccount(hash),home=account.addresses[0],base=home.records[0];
+  home.records=['2026-02','2026-01','2025-11','2025-09','2025-09','2025-04','2025-02']
+    .map((month,i)=>({...base,month,id:'range-'+i,total:100,paidAmount:25,paymentStatus:'partial',waterCost:100,electroCost:0,gasCost:0,hotWaterCost:0,customCost:0}));
+  const {env}=environment({anna:account});
+  const extra=await readFile(new URL('../analytics-workspace.js',import.meta.url),'utf8');
+  const p=await page(env,{},false,'',null,null,extra);
+  try{
+    await p.w.performLogin('anna',password,false);
+    const d=p.w.document,el=id=>d.getElementById(id);
+    const amount=id=>Number(el(id).textContent.replace(/[^0-9,]/g,'').replace(',','.'));
+    el('btnTabAnalytics').click();
+    assert.equal(amount('trendTotal'),300);
+    assert.match(el('trendCoverage').textContent,/кількома записами: 1/);
+    for(const [months,n] of [[3,2],[6,3],[12,4]]){
+      d.querySelector('[data-months="'+months+'"]').click();
+      assert.equal(el('analyticsPlotButtons').children.length,n);
+      assert.equal(amount('trendPaid'),25*n);
+      assert.equal(amount('trendDue'),75*n);
+      assert.equal(el('trendServices').querySelector('progress').value,10000*n);
+    }
+    el('analyticsPlotButtons').firstElementChild.click();
+    assert.equal(el('billSelectedPeriod').value,'range-5');
+    assert.deepEqual(p.errors,[]);
+  }finally{p.close();}
 });
