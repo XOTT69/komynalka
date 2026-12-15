@@ -564,3 +564,83 @@
 @media (min-width: 760px) {
   #trendServices { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 26px; }
 }
+
+/* Home setup, profile and address editor */
+#onboardingDialog {
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-line);
+  width: min(460px,calc(100% - 20px));
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: clamp(15px, 4vw, 26px);
+}
+#onboardingDialog .onboarding-mark, #profileInitials {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 17px;
+  color: var(--action-text);
+  background: var(--action-bg);
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+#onboardingDialog .onboarding-heading h2 { font-size: 1.3rem; font-weight: 740; }
+#onboardingDialog .onboarding-progress span {
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  border-top: 4px solid var(--ui-line);
+  padding-top: 6px;
+  font-size: .75rem;
+  text-align: center;
+  color: var(--ui-muted);
+}
+#onboardingDialog .onboarding-progress .complete { border-color: var(--brand); color: var(--brand); font-weight: 700; }
+#setupRecap { padding: 12px; background: var(--brand-light); border-radius: 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
+#setupRecap strong, #setupRecap span { display: block; }
+#setupRecap span { margin-top: 4px; font-size: .82rem; line-height: 1.55; }
+#onboardingDialog .onboarding-services { grid-template-columns: repeat(auto-fit,minmax(min(100%,155px),1fr)); }
+#onboardingDialog .onboarding-services label { background: var(--ui-soft); border: 1px solid var(--ui-line); color: var(--ui-text); min-height: 50px; cursor: pointer; }
+#onboardingDialog .onboarding-services label[hidden] { display: none; }
+#onboardingDialog .onboarding-services label:has(:checked) { background: var(--brand-light); border-color: var(--brand); color: var(--brand); }
+#onboardingDialog .onboarding-services input { margin-left: auto; accent-color: var(--brand); }
+#onboardingDialog .onboarding-services i { width: 16px; text-align: center; }
+#onboardingDialog .onboarding-field input, #addressName {
+  display: block; width: 100%; border-radius: 13px; padding: 13px; color: var(--ui-text);
+  background: var(--ui-soft); border: 1px solid var(--ui-line); font-size: 1rem;
+}
+#onboardingDialog .dialog-actions button { min-height: 48px; padding: 12px; }
+#onboardingDialog #onboardingBack[hidden] { display: none; }
+#onboardingDialog #onboardingNext, #addressSubmit { background: var(--action-bg); color: var(--action-text); font-weight: 700; }
+#onboardingDialog :is(#onboardingStep,#onboardingDescription,#onboardingLater), #addressHelp { color: var(--ui-muted); }
+#onboardingDialog #onboardingError, #addressError { color: var(--ui-danger); }
+#settings-account .profile-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+#profileHomeName, #accountLoginDisplay, #userDisplayName { overflow-wrap: anywhere; white-space: normal; }
+#settings-account #accountLoginDisplay { font-size: .84rem; color: var(--ui-muted); }
+.profile-access { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1/-1; }
+#settings-account .profile-access button { min-height: 44px; background: var(--brand-light); color: var(--brand); border-radius: 13px; }
+#settings-account #displayNameInput { min-width: 0; font-size: 1rem; }
+#settings-account label[for="displayNameInput"] { font-size: .85rem; text-transform: none; letter-spacing: 0; color: var(--ui-text); }
+#addressModalContent { max-height: 92dvh; overflow-y: auto; }
+#addressEditor[hidden], #addressEditor:not([hidden]) ~ :is(#addressListModal,#addAddressBtn,#closeAddressModalBtn) { display: none !important; }
+#addressEditor label { display: block; font-weight: 700; margin-bottom: 8px; }
+#addressHelp, #addressError { display: block; margin-top: 8px; font-size: .84rem; }
+#addressName:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+#addressName[aria-invalid=true] { border-color: var(--ui-danger); }
+#addressEditor > div { margin-top: 20px; display: flex; gap: 8px; flex-wrap: wrap; }
+#addressEditor button { flex: 1 0 105px; min-height: 48px; border-radius: 14px; padding-inline: 8px; font-weight: 650; }
+#addressCancel { background: var(--ui-soft); color: var(--ui-text); }
+#addAddressBtn:disabled { opacity: .6; cursor: default; }
+@media(max-width:380px){
+  #settings-account .profile-access button { width: 100%; justify-content: center; }
+  #settings-account .flex:has(> #displayNameInput) { flex-direction: column; }
+  #addressModalContent { padding-inline: 14px; }
+}
