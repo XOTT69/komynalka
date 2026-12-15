@@ -11,7 +11,7 @@ const authorities=[];
 for(const login of ['anna','bob']){
   const response=await worker.fetch(new Request('https://fixture.invalid',{method:'POST',body:JSON.stringify({action:'auth_login',login,password})}),env);
   if(response.status!==200)throw new Error('Fixture initialization failed');
-  const data=stores.get(login);data.set('telegram',{chatId:'test-only',lastDay:'2026-10-01',lastAttemptAt:1,lastStatus:200});
+  const data=stores.get(login);data.set('recovery-hash',await sha256Hex('fictional-recovery-'+login));data.set('telegram',{chatId:'test-only',lastDay:'2026-10-01',lastAttemptAt:1,lastStatus:200});
   data.set('push',{subscriptions:[]});data.set('shares',[{token:'test-only-share-token',tokenHash:await sha256Hex('test-only-share-token'),addressId:'home',createdAt:Date.now(),expiresAt:Date.now()+86400000}]);
   data.set('share-revoked:'+await sha256Hex('test-only-revoked-token'),{revokedAt:1});
   const snapshot=await(await env.ACCOUNT_STORE.get(login).fetch(new Request('https://account.internal',{method:'POST',body:JSON.stringify({login,action:'backup-snapshot'})}))).json();authorities.push(snapshot.snapshot);

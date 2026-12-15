@@ -9,7 +9,7 @@ const APP_BUILD=document.querySelector('meta[name="app-build"]')?.content||'loca
 const APP_PUBLIC_URL = 'https://mykomunalka.pp.ua/';
 const optionalModules=new Map();
 function loadOptionalModule(name){
-  const modules={ai:'ai-chat.js',analytics:'analytics-workspace.js',image:'year-report-image.js',summary:'monthly-summary.js',providerMail:'provider-mail-ui.js'};
+  const modules={ai:'ai-chat.js',analytics:'analytics-workspace.js',image:'year-report-image.js',summary:'monthly-summary.js',providerMail:'provider-mail-ui.js',recovery:'recovery.js'};
   if(!modules[name])return Promise.reject(new Error('UNKNOWN_MODULE'));
   if(!optionalModules.has(name))optionalModules.set(name,new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=modules[name];script.onload=()=>resolve();script.onerror=()=>{script.remove();optionalModules.delete(name);reject(new Error('MODULE_LOAD_FAILED'));};document.head.append(script);}));
   return optionalModules.get(name);
@@ -643,7 +643,7 @@ async function recoverGoogleRedirect(){
 }
 
 
-function authMessage(code){return({INVALID_CREDENTIALS:'Неправильний логін або пароль.',TOO_MANY_ATTEMPTS:'Забагато спроб. Зачекайте 15 хвилин.',INVALID_LOGIN:'Логін має містити 2–80 літер, цифр або символів . _ @ + -',PASSWORD_TOO_SHORT:'Пароль має містити щонайменше 8 символів.',PASSWORD_TOO_LONG:'Пароль надто довгий.',PASSWORD_TOO_WEAK:'Додайте до пароля літери або цифри.',ACCOUNT_EXISTS:'Такий акаунт уже існує. Перейдіть до входу.'})[code]||'Не вдалося виконати вхід. Спробуйте ще раз.';}
+function authMessage(code){return({INVALID_CREDENTIALS:'Неправильний логін або пароль.',TOO_MANY_ATTEMPTS:'Забагато спроб. Зачекайте 15 хвилин.',INVALID_LOGIN:'Логін має містити 2–80 літер, цифр або символів . _ @ + -',PASSWORD_TOO_SHORT:'Пароль має містити щонайменше 8 символів.',PASSWORD_TOO_LONG:'Пароль надто довгий.',PASSWORD_TOO_WEAK:'Пароль надто простий. Оберіть складніший.',ACCOUNT_EXISTS:'Такий акаунт уже існує. Перейдіть до входу.'})[code]||'Не вдалося виконати вхід. Спробуйте ще раз.';}
 async function activateAccount(result,owner,uid,attempt=null){
   if(!saveDraft())throw new Error('Спочатку збережіть або експортуйте поточну чернетку');
   if(localStorage.getItem('k_push_owner')&&localStorage.getItem('k_push_owner')!==owner&&!await detachPush())throw new Error('Не вдалося від’єднати сповіщення попереднього акаунта');
@@ -1247,8 +1247,8 @@ function renderMonthlyTasks(){
   const icon=$('dashAddBtn').querySelector('i');if(icon)icon.className=`fa-solid ${({setup:'fa-gear',readings:'fa-pen-to-square',email:'fa-envelope',transfer:'fa-paper-plane',payment:'fa-wallet',review:'fa-check'})[next.kind]}`;
   const end=next.reminder?new Date(next.reminder.end).toLocaleDateString('uk-UA',{day:'numeric',month:'long',timeZone:'UTC'}):'';
   $('dashNextActionMeta').textContent=next.reminder?`${next.reminder.overdue?'Період минув':'Наступна дія'} · ${next.reminder.label} · до ${end}`:next.kind==='readings'?'Наступна дія · '+(input.services.find(service=>!service.done)?.label||'показники'):next.kind==='payment'?'Наступна дія · оплата':next.kind==='setup'?'Почніть із потрібних послуг':'Справи за місяць виконано';
-  $('dashboardNextAction').hidden=next.kind!=='transfer'||!next.reminder?.overdue;
-  $('dashPaymentBtn').hidden=!rec||payDone||!canEditData();
+  $('dashboardNextAction').hidden=next.kind==='email'&&readyToTransfer.some(item=>item.card.email&&item.period===(next.reminder?.cycle||month));
+  $('dashPaymentBtn').hidden=!rec||payDone||!canEditData()||next.kind==='payment';
 
 }
 function providerPeriodLabel(month){
@@ -1318,6 +1318,27 @@ function renderEntryReview(valid=validateReadingsUI()){
 }
 
 // =================== DASHBOARD ===================
+function receiptLines(rec) {
+  if (!rec) return '<p class="receipt-empty">За цей місяць показники ще не внесені.</p>';
+  const tariff = rec.tariffSnapshot || {};
+  const meter = (prev, cur, rate, cost) => {
+    const used = Number(cur) - Number(prev), price = Number(rate);
+    return used > 0 && price > 0 && Math.abs(used * price - Number(cost)) < 0.01 ? `${fmt.format(used)} м³ × ${fmt.format(price)}` : '';
+  };
+  const replaced = ['dPrev', 'dCur', 'nPrev', 'nCur'].some(key => rec._meterEvents?.[key]);
+  const day = Number(rec.dCur) - Number(rec.dPrev), night = Number(rec.nCur) - Number(rec.nPrev);
+  const zones = !replaced && hasRecordedNightZone(rec) && day >= 0 && night >= 0 ? `День ${fmt.format(day)} · Ніч ${fmt.format(night)} кВт·год` : '';
+  const custom = Object.values(rec.customData || {}).filter(item => Number(item?.val) > 0);
+  const customTotal = custom.reduce((sum, item) => sum + Number(item.val), 0);
+  const lines = [
+    ['Вода', meter(rec.wPrev, rec.wCur, tariff.water, rec.waterCost), rec.waterCost],
+    ['Гаряча вода', '', rec.hotWaterCost],
+    ['Електрика', zones, rec.electroCost],
+    ['Газ', meter(rec.gPrev, rec.gCur, tariff.gas, rec.gasCost), rec.gasCost],
+    ...(Math.abs(customTotal - Number(rec.customCost || 0)) < 0.01 ? custom.map(item => [item.name || 'Інша послуга', '', item.val]) : [['Інші послуги', '', rec.customCost]])
+  ].filter(([, , cost]) => Number(cost) > 0);
+  return lines.map(([name, detail, cost]) => `<div class="receipt-line"><div><span>${escapeHtml(String(name))}</span>${detail ? `<small>${detail}</small>` : ''}</div><b>${fmt.format(Number(cost))} ₴</b></div>`).join('') || '<p class="receipt-empty">Нарахувань немає.</p>';
+}
 function renderDashboard() {
   const hour=new Date().getHours();
   let greeting='Доброго дня!'; if(hour<6) greeting='Доброї ночі!'; else if(hour<12) greeting='Доброго ранку!'; else if(hour>=18) greeting='Доброго вечора!';
@@ -1331,6 +1352,7 @@ function renderDashboard() {
   if($('dashCurrentMonth'))$('dashCurrentMonth').textContent=curRec?fmt.format(curRec.total)+' ₴':'—';
   if($('dashBalance'))$('dashBalance').textContent=curRec?fmt.format(getOutstandingAmount(curRec))+' ₴':'—';
   if($('dashPaid'))$('dashPaid').textContent=curRec?fmt.format(getPaidAmount(curRec))+' ₴':'—';
+  if($('dashReceipt'))$('dashReceipt').innerHTML=receiptLines(curRec);
   if($('dashServices')){
     const services=[['Електрика',curRec?.electroCost],['Вода',curRec?.waterCost],['Гаряча вода',curRec?.hotWaterCost],['Газ',curRec?.gasCost],['Інші послуги',curRec?.customCost]].filter(([,cost])=>cost>0);
     $('dashServices').innerHTML=services.length?services.map(([name,cost])=>`<div class="service-line"><span>${name}</span><span>${fmt.format(cost)} ₴</span></div>`).join(''):'<p class="py-4 text-slate-500">За цей місяць показники ще не внесені.</p>';
@@ -1501,7 +1523,7 @@ function calculatePreview() {
   if(historic&&['waterCost','hotWaterCost','electroCost','gasCost','customCost'].every(key=>currentCalc[key]===Number(historic[key]??0)))currentCalc.total=historic.total;
   currentCalc.total=Math.round(currentCalc.total*100)/100;
   if(!validateReadingsUI()){for(const id of ['waterCostDisplay','hotWaterCostDisplay','electroCostDisplay','gasCostDisplay','customCostDisplay'])if($(id))$(id).textContent='—';$('monthComparison')?.classList.add('hidden');renderEntryReview(false);renderEntryProgress();return;}
-  if($('heroTotal')) $('heroTotal').innerHTML=`${fmt.format(currentCalc.total)} <span class="text-2xl font-bold text-white/40">₴</span>`;
+  if($('heroTotal')) $('heroTotal').innerHTML=`${fmt.format(currentCalc.total)} <span class="text-2xl font-bold text-slate-500">₴</span>`;
   if($('waterCostDisplay'))    $('waterCostDisplay').innerText   =fmt.format(currentCalc.waterCost)+' ₴';
   if($('hotWaterCostDisplay')) $('hotWaterCostDisplay').innerText=fmt.format(currentCalc.hotWaterCost)+' ₴';
   if($('electroCostDisplay'))  $('electroCostDisplay').innerText =fmt.format(currentCalc.electroCost)+' ₴';
@@ -1532,7 +1554,7 @@ function validateReadingsUI() {
     const button=$(id);
     if(button){button.disabled=hasInvalid||!canEditData();button.classList.toggle('opacity-60',hasInvalid);}
   }
-  if(hasInvalid&&$('heroTotal')) $('heroTotal').innerHTML=`<span class="text-lg text-red-300">Перевірте показники</span>`;
+  if(hasInvalid&&$('heroTotal')) $('heroTotal').innerHTML=`<span class="text-lg text-red-600">Перевірте показники</span>`;
   return !hasInvalid;
 }
 
@@ -2044,7 +2066,7 @@ $('cpSubmitBtn')?.addEventListener('click', async () => {
       $('changePassModal')?.classList.add('hidden');
       showToast('Пароль збережено! ✅');
     } else {
-      const message={WRONG_PASSWORD:'Неправильний поточний пароль.',PASSWORD_TOO_SHORT:'Новий пароль має містити щонайменше 8 символів.',PASSWORD_TOO_LONG:'Новий пароль надто довгий.',PASSWORD_TOO_WEAK:'Додайте до пароля літери або цифри.',PASSWORD_SETUP_REQUIRES_GOOGLE:'Щоб створити пароль, увійдіть через підключений Google-акаунт.',CONFLICT:'Дані змінилися на іншому пристрої. Оновіть сторінку й повторіть.'}[data.error]||'Не вдалося змінити пароль. Спробуйте ще раз.';
+      const message={WRONG_PASSWORD:'Неправильний поточний пароль.',PASSWORD_TOO_SHORT:'Новий пароль має містити щонайменше 8 символів.',PASSWORD_TOO_LONG:'Новий пароль надто довгий.',PASSWORD_TOO_WEAK:'Пароль надто простий. Оберіть складніший.',PASSWORD_SETUP_REQUIRES_GOOGLE:'Щоб створити пароль, увійдіть через підключений Google-акаунт.',CONFLICT:'Дані змінилися на іншому пристрої. Оновіть сторінку й повторіть.'}[data.error]||'Не вдалося змінити пароль. Спробуйте ще раз.';
       if (cpErr) { cpErr.textContent = message; cpErr.classList.remove('hidden'); }
     }
   } catch(e) {
@@ -2922,35 +2944,36 @@ $('loadCloudTariffsBtn')?.addEventListener('click', () => loadCloudCommunityTari
 
 
 // =================== SUBSIDY CALCULATOR ===================
+const SUBSIDY_YEAR = 2026, SUBSIDY_SUBSISTENCE_MIN = 3209, SUBSIDY_BASE_RATE = 0.15;
+function estimateSubsidy(income, members, bill) {
+  const percent = income / Math.max(1, members) / SUBSIDY_SUBSISTENCE_MIN / 2 * SUBSIDY_BASE_RATE;
+  const payment = income * percent;
+  return {percent, payment, subsidy: Math.max(0, bill - payment)};
+}
+
 function renderSubsidyCalc() {
   const container = $('subsidyCalcContent');
   if (!container) return;
   const income = parseFloat($('subsidyIncome')?.value) || 0;
   const members = parseInt($('subsidyMembers')?.value) || 1;
-  const avgBill = records.length > 0
-    ? records.slice(-3).reduce((s,r) => s + r.total, 0) / Math.min(3, records.length)
-    : 0;
-  if (income <= 0 || avgBill <= 0) {
-    container.innerHTML = '<p class="text-[10px] text-slate-400 text-center">Введіть дохід та кількість осіб</p>';
+  const byMonth = new Map();
+  for (const {month,total} of records) if (month && !byMonth.has(month)) byMonth.set(month, Number(total) || 0);
+  const latest = [...byMonth.keys()].sort().slice(-3);
+  const avgBill = latest.length ? latest.reduce((sum, month) => sum + byMonth.get(month), 0) / latest.length : 0;
+  if (income <= 0 || !latest.length) {
+    container.textContent = !latest.length ? 'Додайте рахунок в історію, щоб розрахувати орієнтовну субсидію.' : 'Введіть дохід та кількість осіб.';
     return;
   }
-  // Нормативи (спрощені): субсидія якщо частка КП > 15% доходу
-  const threshold = 0.15;
-  const incomeShare = avgBill / income;
-  const eligiblePct = Math.max(0, incomeShare - threshold);
-  const subsidy = Math.min(avgBill * 0.8, avgBill * eligiblePct / incomeShare * avgBill);
-  const eligible = incomeShare > threshold;
-  const perCapita = income / members;
+  const {percent, payment, subsidy} = estimateSubsidy(income, members, avgBill);
+  const row = (label, value) => `<div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">${label}</span><span class="font-bold">${value}</span></div>`;
+  const outdated = new Date().getFullYear() !== SUBSIDY_YEAR ? ` Увага: використано прожитковий мінімум ${SUBSIDY_YEAR} року.` : '';
   container.innerHTML = `
     <div class="space-y-2">
-      <div class="flex justify-between text-xs"><span class="text-slate-500 font-bold">Середній рахунок</span><span class="font-black">${fmt.format(avgBill)} ₴</span></div>
-      <div class="flex justify-between text-xs"><span class="text-slate-500 font-bold">Частка від доходу</span><span class="font-black ${incomeShare > threshold ? 'text-red-500' : 'text-green-600'}">${(incomeShare * 100).toFixed(1)}%</span></div>
-      <div class="flex justify-between text-xs"><span class="text-slate-500 font-bold">Дохід на особу</span><span class="font-black">${fmt.format(perCapita)} ₴</span></div>
-      <div class="mt-3 p-3 rounded-xl ${eligible ? 'bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/20' : 'bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/5'}">
-        <p class="text-[10px] font-bold ${eligible ? 'text-green-600' : 'text-slate-500'} uppercase tracking-wider mb-1">${eligible ? '✅ Орієнтовна субсидія' : '❌ Субсидія не передбачена'}</p>
-        ${eligible ? `<p class="text-lg font-black text-green-600">~ ${fmt.format(Math.round(subsidy))} ₴/міс</p><p class="text-[9px] text-green-600/70 mt-1">Рахунок перевищує 15% доходу. Зверніться до ЦНАП для оформлення.</p>` : `<p class="text-[10px] text-slate-400">Рахунок менше 15% доходу — субсидія не призначається за базовими критеріями.</p>`}
-      </div>
-      <p class="text-[9px] text-slate-400 mt-2">⚠️ Орієнтовний розрахунок. Точні умови субсидування — на сайті Мінсоцполітики.</p>
+      ${row('Середній рахунок', `${fmt.format(avgBill)} ₴`)}
+      ${row('Обов’язковий відсоток', `${(percent * 100).toFixed(2)}%`)}
+      ${row('Обов’язковий платіж', `${fmt.format(payment)} ₴`)}
+      ${row('Орієнтовна субсидія', subsidy > 0 ? `~ ${fmt.format(Math.round(subsidy))} ₴/міс` : 'не виходить')}
+      <p class="text-xs text-slate-500">Спрощений розрахунок за формулою ${SUBSIDY_YEAR} року без соціальних норм споживання та інших умов призначення.${outdated} Точну суму визначає Пенсійний фонд.</p>
     </div>`;
 }
 
@@ -3283,3 +3306,19 @@ async function loadOwnFeedback(){
 }
 $('ownFeedbackRefresh')?.addEventListener('click',loadOwnFeedback);
 $('ownFeedbackSection')?.addEventListener('toggle',event=>{if(event.currentTarget.open)void loadOwnFeedback();});
+
+(() => {
+  const total = $('heroTotal'), main = $('submitFormBtn'), copy = $('stickyTotal'), button = $('stickySaveBtn');
+  if (!total || !main || !copy || !button) return;
+  const sync = () => { copy.textContent = total.textContent.trim(); button.disabled = main.disabled; };
+  new MutationObserver(sync).observe(total, {childList: true, characterData: true, subtree: true});
+  new MutationObserver(sync).observe(main, {attributes: true, attributeFilter: ['disabled']});
+  sync();
+})();
+
+for(const id of ['recoveryOpen','recoveryCreateOpen']){
+  $(id)?.addEventListener('click',async()=>{
+    try{await loadOptionalModule('recovery');KomunalkaRecovery[id]();}
+    catch{showToast('Не вдалося відкрити відновлення. Перевірте зв’язок.','❌');}
+  });
+}

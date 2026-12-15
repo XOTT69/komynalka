@@ -19,6 +19,7 @@ export async function verifyRecovery(archive,{testPasswords={}}={}){
       const result=await call({action:'read'});assert.deepEqual(result.value,snapshot.account.value);assert.equal(result.revision,snapshot.account.revision);
       assert.equal((await call({action:'session-list'})).sessions.length,0);
       const restored=(await call({action:'backup-snapshot'})).snapshot;
+      assert.equal(restored.recoveryHash,snapshot.recoveryHash);
       for(const key of ['shares','push','telegram','revokedShares'])assert.deepEqual(restored[key],snapshot[key]||({shares:[],push:{subscriptions:[]},telegram:{},revokedShares:{}}[key]));
       if(testPasswords[snapshot.login]){
         const response=await mf.dispatchFetch('https://recovery.invalid',{method:'POST',body:JSON.stringify({action:'auth_login',login:snapshot.login,password:testPasswords[snapshot.login]})});

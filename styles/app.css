@@ -3613,9 +3613,9 @@ body {
   color: var(--balance-text);
   background: var(--balance-surface);
   border: 1px solid var(--balance-line);
-  border-radius: 24px;
-  padding: 28px;
-  box-shadow: 0 12px 32px rgb(18 38 67 / .12);
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: none;
 }
 .dashboard-summary .summary-topline {
   display: flex;
@@ -3644,12 +3644,12 @@ body {
 }
 .dashboard-summary #dashBalance {
   color: var(--balance-text);
-  font-size: clamp(2.35rem,8.5vw,3.2rem);
+  font-size: clamp(2rem,8vw,2.5rem);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.045em;
   line-height: 1.12;
-  margin: 18px 0 28px;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 .summary-split {
@@ -3681,14 +3681,35 @@ body {
 .dashboard-summary #dashAddBtn {
   min-height: 50px;
   background: var(--balance-accent)!important;
-  color: #182e27!important;
+  color: var(--ui-surface)!important;
   border: 1px solid var(--balance-accent);
   border-radius: 13px;
   box-shadow: none;
   font-size: .9375rem;
 }
-.dashboard-summary #dashAddBtn:hover { background: #e7f2e9!important; }
+.dashboard-summary #dashAddBtn:hover { background: var(--brand-hover)!important; }
 .dashboard-summary :focus-visible { outline-color: var(--balance-accent); }
+.receipt-lines { margin: 4px 0 0; }
+.receipt-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--ui-line); }
+.receipt-line span { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.receipt-line small { display: block; color: var(--ui-muted); font-size: .8125rem; }
+.receipt-line b, #dashBalance, .entry-savebar strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.receipt-empty { color: var(--ui-muted); padding: 16px 0; }
+.receipt-totals { border-top: 2px solid var(--ui-text); margin-bottom: 16px; }
+.receipt-totals .summary-split { display: block; border: 0; padding-top: 12px; margin: 0; }
+.receipt-totals .summary-split>div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.receipt-totals .summary-split p:last-child { margin: 0; font-size: .9375rem; }
+.receipt-due { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 8px; font-weight: 600; }
+.receipt-due p, .dashboard-summary .receipt-due #dashBalance { color: var(--ui-warning); }
+#tabCalc .meter-card, #tabCalc #blockCustomServices, #tabCalc .payment-panel { padding: 16px; border-radius: 14px; }
+#tabCalc .meter-heading .w-11, #tabCalc #blockCustomServices .w-11, #tabCalc .payment-panel .w-11 { display: none; }
+.entry-month, .entry-winter { border: 1px solid var(--ui-line); background: var(--ui-surface); color: var(--ui-text); }
+.entry-savebar { position: sticky; bottom: 8px; z-index: 20; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: 14px; }
+.entry-savebar span { display: block; font-size: .8125rem; color: var(--ui-muted); }
+.entry-savebar strong { font-size: 1.25rem; }
+.entry-savebar button { flex: 1; min-height: 48px; border-radius: 8px; background: var(--brand); color: var(--ui-surface); font-weight: 600; }
+.entry-savebar button:disabled { opacity: .45; }
+#tabDashboard #dashNextActionMeta { display: none; }
 .outstanding-link {
   display: flex;
   align-items: center;
@@ -4096,3 +4117,16 @@ ul.bill-factors { margin-inline-start: 1rem; list-style: disc; }
 @media (max-width: 360px) {
   .bill-periods { grid-template-columns: 1fr; }
 }
+
+/* Відновлення доступу, вхід, «Історія» та «Ще» у стилі «Огляду». */
+.auth-link { display: block; width: 100%; min-height: 44px; color: var(--brand); font-weight: 600; font-size: .875rem; }
+.recovery-form { display: grid; gap: 12px; }
+.recovery-form h2 { font-size: 1.25rem; font-weight: 700; }
+.recovery-form label { display: grid; gap: 4px; font-size: .8125rem; color: var(--ui-muted); }
+.recovery-form button { min-height: 44px; }
+#recoveryCodeOutput { font-size: 1.25rem; font-weight: 700; letter-spacing: .08em; overflow-wrap: anywhere; user-select: all; }
+#authSubmitBtn { background: var(--action-bg) !important; color: var(--action-text) !important; border-radius: 8px; box-shadow: none; }
+#tabSettings .settings-icon { background: var(--ui-soft) !important; color: var(--ui-text) !important; }
+#tabSettings .page-heading p, #tabHistory .page-heading p { display: none; }
+#tabHistory .swipe-card { border-radius: 14px; box-shadow: none; }
+#tabSettings .settings-menu { border-radius: 14px; box-shadow: none; }

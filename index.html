@@ -72,7 +72,7 @@
     <meta property="og:image" content="https://mykomunalka.pp.ua/og-image.png">
     <meta name="description" content="Безкоштовний PWA для обліку комунальних платежів.">
     <script async="" src="https://www.googletagmanager.com/gtag/js?id=G-2M3D2QY6MZ"></script>
-    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-2M3D2QY6MZ',{page_location:location.origin+location.pathname,page_referrer:'',allow_google_signals:false,allow_ad_personalization_signals:false});</script>
+    <script defer src="analytics.js"></script>
 <link rel="stylesheet" href="styles/tokens.css">
 <link rel="stylesheet" href="styles/app.css">
 <link rel="stylesheet" href="styles/provider-experience.css">
@@ -149,6 +149,7 @@
           <span id="authBtnText">Увійти</span>
           <i id="authSpinner" class="fa-solid fa-spinner fa-spin hidden"></i>
         </button>
+        <button type="button" id="recoveryOpen" class="auth-link">Забули пароль?</button>
         <div class="flex items-center gap-2 text-slate-400 py-3 mt-2 opacity-50">
           <div class="h-[1px] bg-slate-300 dark:bg-white/10 flex-1"></div>
           <span class="text-[10px] font-bold uppercase">Або</span>
@@ -198,27 +199,30 @@
 <!-- ═══ TAB: Dashboard ═══ -->
 <div id="tabDashboard" class="tab-active space-y-4 pt-2">
   <header class="page-heading dashboard-heading"><div><p id="dashMonthLabel">—</p><h2>Огляд</h2></div></header>
+  <section id="monthlyMailActions" class="provider-month-actions" aria-label="Листи постачальникам" hidden></section>
   <div class="overview-workspace">
     <section class="dashboard-summary" aria-labelledby="balanceTitle">
-      <div class="summary-topline"><h3 id="balanceTitle">Залишилось сплатити</h3><button id="dashPaymentBtn" type="button" hidden>Внести оплату <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div>
-      <p id="dashBalance">—</p>
+      <div class="summary-topline"><h3 id="balanceTitle">Квитанція за місяць</h3><button id="dashPaymentBtn" type="button" hidden>Внести оплату <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div>
+      <div id="dashReceipt" class="receipt-lines"></div>
       <div class="summary-split">
         <div><p class="summary-label">Нараховано</p><p id="dashCurrentMonth">—</p></div>
         <div><p class="summary-label">Сплачено</p><p id="dashPaid">—</p></div>
+      </div>
+      <div class="receipt-due"><p>До сплати</p>
+      <p id="dashBalance">—</p>
       </div>
       <button type="button" id="dashBillChange" class="dash-bill-change" hidden>
         <span><strong id="dashBillChangeTitle"></strong><small id="dashBillChangeDetail"></small></span>
         <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
       </button>
-    </section>
-    <section id="monthlyTasks" class="monthly-tasks" aria-labelledby="monthlyTasksTitle">
-      <div class="section-heading"><h3 id="monthlyTasksTitle">Справи місяця</h3><span id="monthlyTasksCount" class="sr-only"></span></div>
-      <section id="monthlyMailActions" class="provider-month-actions" aria-label="Листи постачальникам" hidden></section>
-      <div id="monthlyTasksList"></div>
       <div id="dashboardNextAction" class="dashboard-next-action">
         <p id="dashNextActionMeta" class="dashboard-next-meta"></p>
         <button id="dashAddBtn" type="button" class="primary-action"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Внести показники</span></button>
       </div>
+    </section>
+    <section id="monthlyTasks" class="monthly-tasks" aria-labelledby="monthlyTasksTitle">
+      <div class="section-heading"><h3 id="monthlyTasksTitle">Справи місяця</h3><span id="monthlyTasksCount" class="sr-only"></span></div>
+      <div id="monthlyTasksList"></div>
       <p id="dashMonthStatus" class="sr-only"></p>
       <p id="monthlyTasksProgressText" class="sr-only" role="status"></p>
     </section>
@@ -250,12 +254,12 @@
 
 <!-- ═══ TAB: Calculator ═══ -->
 <div id="tabCalc" class="tab-hidden space-y-4 pt-2"><div class="page-heading"><h2>Показники</h2></div><p id="draftStatus" class="draft-status" role="status"></p>
-  <div class="hero-gradient p-7 rounded-[2.5rem] shadow-2xl text-white relative overflow-hidden border border-white/5 entry-header">
+  <div class="premium-card p-4 entry-header">
 
     <div class="relative z-10">
       <div class="entry-period">
-        <div class="flex items-center gap-3"><input type="month" id="monthInput" aria-label="Місяць показників" class="bg-white/10 hover:bg-white/15 transition-all border border-white/10 outline-none font-bold text-white text-sm py-2.5 px-4 rounded-xl cursor-pointer backdrop-blur-md focus:ring-2 focus:ring-white/30" required=""><div class="partial-indicator"><div class="partial-dot empty" id="partialWater"></div><div class="partial-dot empty" id="partialElectro"></div><div class="partial-dot empty" id="partialGas"></div></div></div>
-        <label id="winterCheckboxWrapper" class="flex items-center space-x-2 text-xs font-bold bg-white/10 text-white px-3 py-2.5 rounded-xl cursor-pointer backdrop-blur-md hover:bg-white/15 transition-all active:scale-95 border border-white/10"><input type="checkbox" id="isWinterInput" class="rounded accent-brand w-3.5 h-3.5"><span><i class="fa-solid fa-snowflake" aria-hidden="true"></i> Зима</span></label>
+        <div class="flex items-center gap-3"><input type="month" id="monthInput" aria-label="Місяць показників" class="premium-input entry-month font-bold text-sm py-2.5 px-4 rounded-xl" required=""></div>
+        <label id="winterCheckboxWrapper" class="entry-winter flex items-center space-x-2 text-xs font-bold px-3 py-2.5 rounded-xl cursor-pointer"><input type="checkbox" id="isWinterInput" class="rounded accent-brand w-3.5 h-3.5"><span><i class="fa-solid fa-snowflake" aria-hidden="true"></i> Зима</span></label>
       </div>
 
 
@@ -289,6 +293,7 @@
     </div>
     <div class="premium-card p-5"><div class="flex items-center gap-3 mb-3"><div class="w-11 h-11 bg-slate-100 dark:bg-white/5 rounded-2xl flex items-center justify-center text-slate-400 text-lg"><i class="fa-solid fa-sticky-note"></i></div><span class="font-bold text-lg text-slate-900 dark:text-white">Нотатка</span></div><textarea id="recordNote" aria-label="Нотатка до запису" rows="2" placeholder="Коментар..." class="w-full bg-slate-50 dark:bg-black/40 border border-slate-100 dark:border-white/5 p-3.5 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-brand/30 resize-none transition-all"></textarea></div>
     <div class="entry-tools"><p id="entryProgress" role="status"></p><div><button type="button" id="collapseCompleted">Згорнути готові</button><button type="button" id="expandReadings">Розгорнути всі</button><button type="button" id="meterReplacementBtn">Заміна лічильника</button><button type="button" id="jumpToReview">Підсумок <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button></div></div><section class="entry-review" aria-labelledby="entryReviewTitle"><div class="section-heading"><h3 id="entryReviewTitle" tabindex="-1">Перед збереженням</h3><span id="entryReviewMonth"></span></div><p id="entryReviewStatus" role="status"></p><div id="entryReviewLines"></div><div id="entryInsights" class="entry-insights hidden" aria-live="polite"></div><dl class="entry-review-totals"><div><dt>Нараховано</dt><dd id="entryReviewTotal">0,00 ₴</dd></div><div><dt>Сплачено</dt><dd id="entryReviewPaid">0,00 ₴</dd></div><div><dt>Залишилось</dt><dd id="entryReviewBalance">0,00 ₴</dd></div></dl><button type="submit" id="submitFormBtn" class="w-full bg-gradient-to-r from-brand to-blue-600 hover:from-brand-hover hover:to-blue-700 text-white font-bold py-5 rounded-[1.5rem] shadow-xl shadow-brand/25 active:scale-[0.97] text-lg mt-2 flex items-center justify-center gap-2.5 transition-all relative overflow-hidden group"><div class="absolute inset-0 bg-white/0 group-active:bg-white/10 transition-colors"></div><i class="fa-solid fa-floppy-disk relative z-10"></i><span class="relative z-10">Зберегти</span></button><p class="entry-save-hint">Запис збережеться в історії. Передачу показників постачальнику позначте окремо.</p></section>
+  <div class="entry-savebar"><div><span>Разом за місяць</span><strong id="stickyTotal">0 ₴</strong></div><button type="submit" id="stickySaveBtn" disabled>Зберегти</button></div>
   </form><details class="entry-more premium-card entry-extra"><summary>Прогноз, порівняння й очищення</summary><div><div id="monthComparison" class="hidden mt-3 text-xs font-bold opacity-80 flex items-center gap-1.5 bg-white/5 w-fit px-3 py-1.5 rounded-lg border border-white/10"><i id="comparisonIcon" class="fa-solid fa-arrow-trend-down"></i><span id="comparisonText"></span></div><div class="mt-5 flex items-center justify-between bg-white/8 px-5 py-3.5 rounded-2xl border border-white/5 backdrop-blur-sm"><div class="flex items-center gap-2.5"><div class="w-7 h-7 bg-white/10 rounded-lg flex items-center justify-center"><i class="fa-solid fa-robot text-[11px] text-white/70"></i></div><span class="text-[10px] text-white/60 font-bold uppercase tracking-widest">Прогноз</span></div><span class="text-base font-black text-white" id="smartForecast">~ 0 ₴</span></div><div class="mt-3"><button type="button" id="btnClearFields" class="w-full text-xs font-bold py-2.5 rounded-xl bg-white/8 hover:bg-white/12 border border-white/8 active:scale-[0.96] transition-all backdrop-blur-sm text-white/60"><i class="fa-solid fa-eraser mr-1.5 opacity-70"></i>Очистити поля</button></div></div></details>
 </div>
 
@@ -496,6 +501,7 @@
         <p class="text-[10px] text-slate-400 font-medium" id="accountLoginDisplay">—</p>
       </div>
       <div class="flex flex-col gap-1.5 items-end">
+        <button type="button" id="recoveryCreateOpen" class="min-h-11 px-3 rounded-xl text-xs font-bold text-brand">Код відновлення</button>
         <button id="changePassBtn" class="min-h-9 px-3 bg-slate-100 dark:bg-white/5 rounded-xl flex items-center justify-center gap-2 text-slate-500 text-xs font-bold active:scale-95 transition-transform" title="Змінити пароль"><i class="fa-solid fa-key"></i><span id="accountPasswordStatus">Пароль</span></button>
         <button id="btnLinkGoogle" type="button" class="min-h-9 px-3 bg-slate-100 dark:bg-white/5 rounded-xl flex items-center justify-center gap-2 text-slate-500 text-xs font-bold active:scale-95 transition-transform" title="Google"><i class="fa-brands fa-google"></i><span>Google</span></button>
       </div>
@@ -939,4 +945,6 @@
 
 </div>
 
+<dialog id="recoveryCreateDialog" class="action-dialog" aria-labelledby="recoveryCreateTitle"><form id="recoveryCreateForm" class="recovery-form"><h2 id="recoveryCreateTitle">Код відновлення</h2><p>Дозволить задати новий пароль, якщо забудете поточний.</p><label>Поточний пароль<input type="password" id="recoveryPassword" class="premium-input" autocomplete="current-password" required></label><output id="recoveryCodeOutput"></output><p role="status"></p><button type="submit" class="button-primary">Створити код</button><button type="button" data-close>Закрити</button></form></dialog>
+<dialog id="recoveryDialog" class="action-dialog" aria-labelledby="recoveryTitle"><form id="recoveryForm" class="recovery-form"><h2 id="recoveryTitle">Новий пароль</h2><p>Потрібен код відновлення, створений раніше в акаунті.</p><label>Логін<input type="text" id="recoveryLogin" class="premium-input" autocomplete="username" required></label><label>Код відновлення<input type="text" id="recoveryCode" class="premium-input" autocomplete="off" autocapitalize="characters" required></label><label>Новий пароль<input type="password" id="recoveryNewPass" class="premium-input" autocomplete="new-password" minlength="8" required></label><p role="status"></p><button type="submit" class="button-primary">Змінити пароль</button><button type="button" data-close>Закрити</button></form></dialog>
 </body></html>

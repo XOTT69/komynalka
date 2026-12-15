@@ -59,13 +59,13 @@
 }
 #monthlyTasks > .section-heading { margin: 0 0 10px; }
 #monthlyTasksTitle { color: var(--ui-text); font-size: 1.03rem; font-weight: 750; }
-#monthlyTasks #monthlyMailActions {
+#monthlyMailActions {
   margin: 0 0 6px;
   background: transparent;
   border: 0;
   border-radius: 0;
 }
-#monthlyTasks .provider-month-row {
+#monthlyMailActions .provider-month-row {
   border: 1px solid var(--workspace-line);
   border-radius: 14px;
   margin-bottom: 6px;
@@ -74,9 +74,9 @@
   background: var(--workspace-surface);
 }
 .provider-month-label { flex: 1; min-width: 0; }
-#monthlyTasks .provider-month-row .task-icon { flex-shrink: 0; background: var(--product-mint); color: var(--brand); }
-#monthlyTasks .provider-month-row .task-action { color: var(--workspace-accent); }
-#monthlyTasks .provider-month-row.is-ready .task-action {
+#monthlyMailActions .provider-month-row .task-icon { flex-shrink: 0; background: var(--product-mint); color: var(--brand); }
+#monthlyMailActions .provider-month-row .task-action { color: var(--workspace-accent); }
+#monthlyMailActions .provider-month-row.is-ready .task-action {
   background: var(--action-bg);
   color: var(--action-text);
   border-color: transparent;
@@ -172,8 +172,8 @@
   outline-offset: 2px;
 }
 @media (max-width: 399px) {
-  #monthlyTasks .provider-month-row { flex-wrap: nowrap; }
-  #monthlyTasks .provider-month-row .task-action { max-width: 44%; white-space: normal; line-height: 1.2; }
+  #monthlyMailActions .provider-month-row { flex-wrap: nowrap; }
+  #monthlyMailActions .provider-month-row .task-action { max-width: 44%; white-space: normal; line-height: 1.2; }
 }
 .history-batch fieldset { display: grid; gap: 3px; margin: 10px 0; max-height: 18rem; overflow: auto; }
 .history-batch legend { font-size: .85rem; color: var(--ui-text); font-weight: 650; }
@@ -210,7 +210,7 @@
   box-shadow: none;
 }
 #entryWorkspaceSave:not(:disabled):hover,
-#monthlyTasks .provider-month-row.is-ready .task-action:hover {
+#monthlyMailActions .provider-month-row.is-ready .task-action:hover {
   background: var(--action-hover);
 }
 #entryWorkspaceSave:disabled { opacity: .55; cursor: default; }
@@ -242,3 +242,13 @@
 .dash-bill-change small { margin-top: 2px; font-size: .75rem; color: var(--ui-muted); }
 .dash-bill-change i { flex-shrink: 0; color: var(--brand); font-size: .75rem; }
 #billComparisonTitle { scroll-margin-top: 12px; }
+
+#tabDashboard .dashboard-summary { border-radius: 14px; box-shadow: none; }
+#tabDashboard #dashBalance { margin: 2px 0 0; }
+#tabDashboard .receipt-due { padding-top: 14px; }
+#tabDashboard .dashboard-next-action { margin-top: 10px; }
+#tabCalc .entry-header { background: var(--ui-surface); color: var(--ui-text); box-shadow: none; }
+#tabCalc .entry-charge-preview #heroTotal { color: var(--ui-text); }
+#entryWorkspaceSave { display: none; }
+#utilityForm .entry-savebar button { background: var(--action-bg); color: var(--action-text); }
+#utilityForm .entry-savebar button:disabled { opacity: .55; cursor: default; }

@@ -47,7 +47,7 @@ const engine=process.env.KOMUNALKA_BROWSER||'chromium';
     await page.locator('#providerEmailClose').click();
     await page.locator('#btnTabCalc').click();
     assert.equal(await page.locator('#wCur').inputValue(),'248');
-    await page.locator('#entryWorkspaceSave').click();
+    await page.locator('#stickySaveBtn').click();
     await page.locator('#monthlyMailActions').getByRole('button',{name:'Передати',exact:true}).click();
     await page.locator('#providerEmailDialog').waitFor();
     assert.match(await page.locator('#providerReadingsSummary').textContent(),/240 м³.*248 м³.*8 м³/);

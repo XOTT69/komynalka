@@ -11,7 +11,7 @@ export {AccountStore} from './account-store.js';
 // КОМУНАЛКА Worker — синхронізація, сесії, нагадування та адміністрування
 // ============================================================
 
-const WORKER_VERSION='5.21.0';
+const WORKER_VERSION='5.22.0';
 const CORS = {
   'Cache-Control':'no-store',
   'X-Content-Type-Options':'nosniff',
@@ -149,8 +149,8 @@ function publicAccount(data,login){
 }
 
 function deviceName(req){const agent=req.headers.get('User-Agent')||'',browser=/Edg/.test(agent)?'Edge':/Firefox/.test(agent)?'Firefox':/Chrome|CriOS/.test(agent)?'Chrome':/Safari/.test(agent)?'Safari':'Браузер',system=/iPhone|iPad/.test(agent)?'iOS':/Android/.test(agent)?'Android':/Windows/.test(agent)?'Windows':/Mac/.test(agent)?'macOS':/Linux/.test(agent)?'Linux':'';return [browser,system].filter(Boolean).join(' · ');}
-async function issueSession(env,login,device='',label='Пристрій'){
-  const token=sessionToken(login),tokenHash=await sha256(token),result=await accountRequest(env,login,{action:'session-create',tokenHash,ttl:30*86400000,device,deviceName:label});
+async function issueSession(env,login,device='',label='Пристрій',expectedRevision){
+  const token=sessionToken(login),tokenHash=await sha256(token),result=await accountRequest(env,login,{action:'session-create',tokenHash,ttl:30*86400000,device,deviceName:label,expectedRevision});
   return {token,expiresAt:result.expiresAt};
 }
 
@@ -179,12 +179,12 @@ async function doAuthLogin(body,env,ip,fp,label){
   const requested=String(body.login||'').trim().toLowerCase(),password=String(body.password||'');
   if(!validLogin(requested)||!password)return err('INVALID_CREDENTIALS',400);
   const ipKey=(await sha256(String(ip||'unknown'))).slice(0,24);
-  if(!await rateLimit(env,`login-ip:${ipKey}`,20,15*60000)||!await rateLimit(env,`login-user:${requested}`,8,15*60000))return err('TOO_MANY_ATTEMPTS',429);
+  if(!await rateLimit(env,`login-ip:${ipKey}`,20,15*60000)||!await rateLimit(env,`login-pair:${ipKey}:${requested}`,8,15*60000)||!await rateLimit(env,`login-user:${requested}`,40,15*60000))return err('TOO_MANY_ATTEMPTS',429);
   const login=await resolveLogin(env,{type:'login',login:requested,passHash:'0'.repeat(64)}),data=await getUser(env,login);
   if(!data||!await verifyAccountPassword(data,password))return err('INVALID_CREDENTIALS',403);
   let normalized=normalize(data);
   if(!normalized.credential&&env.MAINTENANCE_MODE!=='read-only'){
-    const credential=await createPasswordVerifier(password),{pass:_pass,passHash:_passHash,...clean}=normalized;
+    const credential=await createPasswordVerifier(password,{enforcePolicy:false}),{pass:_pass,passHash:_passHash,...clean}=normalized;
     normalized={...clean,credential};
     try{
       const saved=await saveUser(env,login,normalized,{expectedRevision:data._revision??0});normalized={...normalized,_revision:saved.revision};
@@ -196,7 +196,7 @@ async function doAuthLogin(body,env,ip,fp,label){
       normalized=normalize(current);
     }
   }
-  const session=await issueSession(env,login,fp,label);
+  const session=await issueSession(env,login,fp,label,normalized._revision);
   return ok({success:true,sessionToken:session.token,sessionExpiresAt:session.expiresAt,data:publicAccount(normalized,login)});
 }
 
@@ -229,6 +229,8 @@ const handler = {
       if(url.pathname==='/telegram'){observation.operation='telegram_webhook';return req.method==='POST'?await handleTelegramWebhook(req,env,accountRequest):err('Method not allowed',405);}
       if(url.searchParams.has('push-config'))return ok({success:true,enabled:Boolean(env.ACCOUNT_STORE)&&pushConfigured(env),publicKey:env.ACCOUNT_STORE&&pushConfigured(env)?env.VAPID_PUBLIC_KEY:null});
       if(url.searchParams.has('health'))return ok({success:true,version:WORKER_VERSION,syncProtocol:env.ACCOUNT_STORE?2:0,readOnly:env.MAINTENANCE_MODE==='read-only'});
+      // Старий спосіб авторизації лишається сумісним, але без необмеженого підбору.
+      if((req.headers.get('Authorization')||'').trim().startsWith('Bearer login:')&&!await rateLimit(env,`legacy-auth:${(await sha256(String(ip))).slice(0,24)}`,60,15*60000))return err('TOO_MANY_ATTEMPTS',429);
       if(url.searchParams.has('admin-access'))return await doAdminAccess(req,env);
       if (share)                 return await doShare(req, env, share, ip);
       if (req.method === 'GET'){observation.operation='sync_read';return await doGet(req, env, ip, fp);}
@@ -287,6 +289,7 @@ async function doPost(req, env, ip, fp, observation) {
   if (action === 'admin_login' || action.startsWith('admin_')) return doAdmin(action, body, env, ip);
   if (action === 'get_broadcast') return doGetBroadcast(env);
   if(action==='link_google'){const auth=await parseAuth(req,env);if(auth?.type!=='uid'||auth.uid!==body.uid)return err('NO_AUTH',401);return doLinkGoogle(body,env);}
+  if(action==='recover_password')return doRecoverPassword(body,env,ip);
   if(action==='feedback_public_submit')return doPublicFeedbackSubmit(body,env,ip);
 
   // ═══ Публічні дії (без суворої автентифікації) ═══
@@ -362,6 +365,7 @@ async function doPost(req, env, ip, fp, observation) {
     case 'push_status':return ok(await accountRequest(env,login,{action:'push-status',endpoint:body.endpoint}));
     case 'push_test':return ok(await accountRequest(env,login,{action:'push-test',endpoint:body.endpoint}));
     case 'change_password':  return doChangePass(body, env, login, userData, auth, fp);
+    case 'recovery_create': return doRecoveryCreate(body,env,login,userData,auth);
     case 'account_export':   return doAccountExport(userData,login);
     case 'session_list': return ok(await accountRequest(env,login,{action:'session-list',currentTokenHash:auth.tokenHash}));
     case 'session_revoke': {
@@ -489,10 +493,46 @@ async function doLinkGoogle(body, env) {
   const uData = await getUser(env, cl);
   if (!uData) return err('NOT_FOUND', 404);
   if (!password || !await verifyAccountPassword(uData,password)) return err('WRONG_PASSWORD', 403);
-  let next=normalize(uData);if(!next.credential){const credential=await createPasswordVerifier(password),{pass:_pass,passHash:_passHash,...clean}=next;next={...clean,credential};}
+  let next=normalize(uData);if(!next.credential){const credential=await createPasswordVerifier(password,{enforcePolicy:false}),{pass:_pass,passHash:_passHash,...clean}=next;next={...clean,credential};}
   await env.KV.put(`uid:${uid}`, cl);
   await saveUser(env, cl, { ...next, hasGoogle: true });
   return ok({ success: true });
+}
+
+// Код зберігається окремо від даних акаунта, тому не потрапляє в експорт чи відповіді API.
+const RECOVERY_ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const recoveryNormalize=code=>String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+
+async function doRecoveryCreate(body,env,login,data,auth){
+  if(!['session','uid'].includes(auth.type))return err('NO_AUTH',401);
+  if(!(data.credential||data.passHash||data.pass))return err('PASSWORD_REQUIRED_FIRST',400);
+  if(!await rateLimit(env,`recovery-create:${login}`,5,3600000))return err('TOO_MANY_ATTEMPTS',429);
+  if(!await verifyAccountPassword(data,String(body.password||'')))return err('WRONG_PASSWORD',403);
+  const code=[...crypto.getRandomValues(new Uint8Array(16))].map(byte=>RECOVERY_ALPHABET[byte&31]).join('');
+  await accountRequest(env,login,{action:'recovery-create',codeHash:await sha256(code),expectedRevision:data._revision,tokenHash:auth.tokenHash});
+  return ok({success:true,code:code.match(/.{4}/g).join('-')});
+}
+
+async function doRecoverPassword(body,env,ip){
+  const requested=String(body.login||'').trim().toLowerCase();
+  if(!validLogin(requested))return err('INVALID_RECOVERY',403);
+  const ipKey=(await sha256(String(ip||'unknown'))).slice(0,24);
+  if(!await rateLimit(env,`recover-ip:${ipKey}`,10,3600000)||!await rateLimit(env,`recover-user:${requested}`,30,3600000))return err('TOO_MANY_ATTEMPTS',429);
+  const policyError=passwordPolicy(body.newPass);if(policyError)return err(policyError,400);
+  const code=recoveryNormalize(body.code);
+  if(!/^[A-HJ-NP-Z2-9]{16}$/.test(code))return err('INVALID_RECOVERY',403);
+  const login=await resolveLogin(env,{type:'login',login:requested,passHash:'0'.repeat(64)}).catch(error=>{
+    if(error.message==='AMBIGUOUS_LEGACY_LOGIN')return null;
+    throw error;
+  });
+  if(!login)return err('INVALID_RECOVERY',403);
+  const codeHash=await sha256(code);
+  const match=await accountRequest(env,login,{action:'recovery-check',codeHash});
+  if(!match.valid)return err('INVALID_RECOVERY',403);
+  const credential=await createPasswordVerifier(body.newPass);
+  const reset=await accountRequest(env,login,{action:'recovery-reset',codeHash,credential});
+  if(!reset.success)return err('INVALID_RECOVERY',403);
+  return ok({success:true});
 }
 
 async function doChangePass(body, env, login, data, auth, fp) {

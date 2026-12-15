@@ -4,6 +4,7 @@ import { sha256 } from '@noble/hashes/sha256';
 
 const SCRYPT = Object.freeze({N: 2 ** 14, r: 8, p: 5});
 const WORKERS_PBKDF2_LIMIT = 100000;
+const COMMON_PASSWORDS = new Set(['12345678','123456789','1234567890','password','password1','qwerty123','qwertyui','11111111','00000000','1q2w3e4r','iloveyou','пароль123','йцукенгш']);
 const PASSWORD_KEY_BYTES = 32;
 
 const encoder = new TextEncoder();
@@ -26,6 +27,7 @@ export function passwordPolicy(password) {
   if (value.length < 8) return 'PASSWORD_TOO_SHORT';
   if (value.length > 128) return 'PASSWORD_TOO_LONG';
   if (!/[\p{L}\p{N}]/u.test(value)) return 'PASSWORD_TOO_WEAK';
+  if (COMMON_PASSWORDS.has(value.toLowerCase())) return 'PASSWORD_TOO_WEAK';
   return null;
 }
 
@@ -55,8 +57,10 @@ async function deriveLegacy(password, salt, iterations) {
   return new Uint8Array(bits);
 }
 
-export async function createPasswordVerifier(password) {
-  // Callers either enforce the current password policy or verify an existing password first.
+// enforcePolicy=false — лише для переходу вже наявного, перевіреного пароля на новий хеш.
+export async function createPasswordVerifier(password, {enforcePolicy = true} = {}) {
+  const policyError = enforcePolicy ? passwordPolicy(password) : null;
+  if (policyError) throw new Error(policyError);
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const hash = await deriveScrypt(String(password), salt);
   return {algorithm: 'scrypt-v1', salt: toHex(salt), hash: toHex(hash)};

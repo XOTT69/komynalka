@@ -1,3 +1,5 @@
+import {Buffer} from 'node:buffer';
+import {timingSafeEqual} from 'node:crypto';
 import {metricsAction,pruneMetrics} from './service-metrics.js';
 import {pushConfigured,validateSubscription,deliverReminders,sendReminder} from './push-delivery.js';
 import {sendTelegram} from './telegram.js';
@@ -98,10 +100,27 @@ export class AccountStore {
       }
       if(state.login!==body.login)return Response.json({error:'ACCOUNT_MISMATCH'},{status:403});
       if(state.value&&(await this.ctx.storage.get('directory-revision'))!==state.revision){await this.ctx.storage.put('directory-pending',accountSummary(state));await this.flushDirectory();}
+      if(action==='recovery-create'){
+        if(state.deleted||!state.value||body.expectedRevision!==state.revision)return Response.json({error:'CONFLICT'},{status:409});
+        if(body.tokenHash){
+          const sessions=await this.ctx.storage.get('sessions')||[];
+          if(!sessions.some(item=>item.tokenHash===body.tokenHash&&item.expiresAt>Date.now()))return Response.json({error:'NO_AUTH'},{status:401});
+        }
+        await this.ctx.storage.put('recovery-hash',body.codeHash);
+        return Response.json({success:true});
+      }
+      if(action==='recovery-check'||action==='recovery-reset'){
+        const saved=state.value&&!state.deleted&&await this.ctx.storage.get('recovery-hash');
+        const valid=typeof saved==='string'&&saved.length===64&&/^[a-f0-9]{64}$/.test(body.codeHash)
+          &&timingSafeEqual(Buffer.from(saved,'hex'),Buffer.from(body.codeHash,'hex'));
+        if(action==='recovery-check')return Response.json({valid});
+        if(!valid)return Response.json({success:false});
+      }
       if(action.startsWith('session-')){
         if(state.deleted||!state.value)return Response.json({error:'NOT_FOUND'},{status:404});
         const now=Date.now();let sessions=(await this.ctx.storage.get('sessions')||[]).filter(item=>item.expiresAt>now);
         if(action==='session-create'){
+          if(body.expectedRevision!=null&&state.revision!==body.expectedRevision)return Response.json({error:'CONFLICT'},{status:409});
           if(!/^[a-f0-9]{64}$/.test(body.tokenHash||''))return Response.json({error:'INVALID_TOKEN'},{status:400});
           const entry={tokenHash:body.tokenHash,createdAt:now,expiresAt:now+Math.max(3600000,Math.min(Number(body.ttl)||2592000000,7776000000)),device:String(body.device||'').slice(0,120),deviceName:String(body.deviceName||'Пристрій').slice(0,80)};
           sessions=[...sessions.filter(item=>item.tokenHash!==entry.tokenHash),entry].slice(-12);await this.ctx.storage.put('sessions',sessions);
@@ -216,13 +235,14 @@ export class AccountStore {
       }
       if(body.action==='backup-snapshot'){
         const push=await this.ctx.storage.get('push')||{subscriptions:[]},telegram=await this.ctx.storage.get('telegram')||null,shares=await this.ctx.storage.get('shares')||[];
+        const recoveryHash=await this.ctx.storage.get('recovery-hash');
         const revokedShares=this.ctx.storage.list?Object.fromEntries(await this.ctx.storage.list({prefix:'share-revoked:'})):{};
-        return Response.json({success:true,snapshot:{login:body.login,account:state,push,telegram,shares,revokedShares,alarmAt:await this.ctx.storage.getAlarm()},revision:state.revision});
+        return Response.json({success:true,snapshot:{login:body.login,account:state,push,telegram,shares,revokedShares,...(recoveryHash?{recoveryHash}:{}),alarmAt:await this.ctx.storage.getAlarm()},revision:state.revision});
       }
       if(body.action==='restore-snapshot'){
         const snapshot=body.snapshot;
         if(snapshot?.login!==body.login||snapshot.account?.login!==body.login||!Number.isInteger(snapshot.account.revision)||!(Array.isArray(snapshot.account.value?.addresses)||Array.isArray(snapshot.account.value?.records)))return Response.json({error:'INVALID_SNAPSHOT'},{status:400});
-        await this.ctx.storage.put({account:snapshot.account,push:snapshot.push||{subscriptions:[]},telegram:snapshot.telegram||{},shares:snapshot.shares||[],sessions:[],...(snapshot.revokedShares||{})});
+        await this.ctx.storage.put({account:snapshot.account,push:snapshot.push||{subscriptions:[]},telegram:snapshot.telegram||{},shares:snapshot.shares||[],sessions:[],...(snapshot.revokedShares||{}),'recovery-hash':/^[a-f0-9]{64}$/.test(snapshot.recoveryHash||'')?snapshot.recoveryHash:null});
         await this.ctx.storage.delete('previous');await this.ctx.storage.delete('legacy-original');
         if(snapshot.push?.subscriptions?.length||snapshot.telegram?.chatId)await this.ctx.storage.setAlarm(Date.now()+60000);else await this.ctx.storage.deleteAlarm();
         await this.env.KV.put(`account-index:${encodeURIComponent(body.login)}`,JSON.stringify({login:body.login}));
@@ -230,22 +250,28 @@ export class AccountStore {
         return Response.json({success:true,revision:snapshot.account.revision});
       }
       if(body.action==='read')return Response.json({value:state.deleted?null:state.value,revision:state.revision});
-      if(body.action==='write'){
+      if(action==='write'||action==='recovery-reset'){
+        const recovery=action==='recovery-reset';
         const receipt=body.mutationId&&state.receipts.find(item=>item.id===body.mutationId);
         if(receipt)return Response.json(receipt.fingerprint===body.fingerprint?{success:true,revision:receipt.revision}:{error:'MUTATION_ID_REUSED'},{status:receipt.fingerprint===body.fingerprint?200:409});
-        if(state.deleted||body.expectedRevision!==state.revision)return Response.json({error:'CONFLICT',revision:state.revision},{status:409});
+        if(state.deleted||(!recovery&&body.expectedRevision!==state.revision))return Response.json({error:'CONFLICT',revision:state.revision},{status:409});
         // Index first: a committed account stays discoverable even if its KV mirror fails.
         await this.env.KV.put(`account-index:${encodeURIComponent(body.login)}`,JSON.stringify({login:body.login}));
         const revision=state.revision+1;
-        const next={...state,value:body.value,revision};
+        let value=body.value;
+        if(recovery){
+          const {pass,passHash,...previousValue}=state.value;
+          value={...previousValue,credential:body.credential};
+        }
+        const next={...state,value,revision};
         if(body.mutationId)next.receipts=[...state.receipts,{id:body.mutationId,fingerprint:body.fingerprint,revision}].slice(-1000);
         // Keep the immediately preceding version for operational recovery.
-        await this.ctx.storage.put({'previous':state,'account':next,'directory-pending':accountSummary(next)});
+        await this.ctx.storage.put({'previous':state,'account':next,'directory-pending':accountSummary(next),...(recovery?{'recovery-hash':null,sessions:[]}:{})});
         await this.flushDirectory();
         // KV is a compatibility mirror. It is never the authority after import.
-        try{await this.env.KV.put(body.login,JSON.stringify({...body.value,_revision:revision}));}catch{console.error('Account KV mirror failed');}
+        try{await this.env.KV.put(body.login,JSON.stringify({...value,_revision:revision}));}catch{console.error('Account KV mirror failed');}
         // A reminder edited during today's active window must not wait until tomorrow.
-        const push=await this.ctx.storage.get('push'),telegram=await this.ctx.storage.get('telegram');if(push?.subscriptions?.length||telegram?.chatId)await this.ctx.storage.setAlarm(Date.now()+5000);
+        const push=await this.ctx.storage.get('push'),telegram=await this.ctx.storage.get('telegram');if(!recovery&&(push?.subscriptions?.length||telegram?.chatId))await this.ctx.storage.setAlarm(Date.now()+5000);
         return Response.json({success:true,revision});
       }
       if(body.action==='delete'){
@@ -254,7 +280,7 @@ export class AccountStore {
         await this.env.KV.delete(body.login);
         await this.ctx.storage.put('delete-cleanup',[...new Set([...(await this.ctx.storage.get('delete-cleanup')||[]),...(body.cleanupKeys||[])])]);
         const tombstone={login:body.login,value:null,deleted:true,revision:state.revision+1,receipts:[]};
-        await this.ctx.storage.put({'account':tombstone,'directory-pending':accountSummary(tombstone)});
+        await this.ctx.storage.put({'account':tombstone,'directory-pending':accountSummary(tombstone),'recovery-hash':null});
         await this.ctx.storage.delete('previous');await this.ctx.storage.delete('legacy-original');
         await this.ctx.storage.deleteAlarm();await this.ctx.storage.put('push',{subscriptions:[]});await this.ctx.storage.delete('telegram');await this.ctx.storage.put('sessions',[]);await this.ctx.storage.put('shares',[]);
         const result=await this.cleanupDeleted();await this.flushDirectory();return result;

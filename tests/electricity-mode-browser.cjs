@@ -82,6 +82,34 @@ const home=addresses=>addresses.find(address=>address.id==='demo-home');
     await setMode(false);
     await open();
     await checkFields(false);
+
+    // Двозонний запис: збереження нижньою кнопкою, квитанція та відновлення після перезавантаження.
+    await setMode(true);
+    await open();
+    await checkFields(true);
+    await previous.fill('100');
+    await current.fill('140');
+    const text=selector=>page.locator(selector).textContent().then(value=>value.replace(/\s+/g,' ').trim());
+    await page.waitForFunction(()=>{
+      const main=document.getElementById('heroTotal').textContent.trim();
+      return main===document.getElementById('stickyTotal').textContent.trim() && !document.getElementById('stickySaveBtn').disabled;
+    });
+    const zonedSave=page.waitForResponse(mutation);
+    await page.locator('#stickySaveBtn').click();
+    const zonedResponse=await zonedSave;
+    assert.equal((await zonedResponse.json()).success,true);
+    const zoned=home(zonedResponse.request().postDataJSON().addresses).records.find(item=>item.month===month);
+    assert.equal(Number(zoned.nPrev),100);
+    assert.equal(Number(zoned.nCur),140);
+    const day=zoned.dCur-zoned.dPrev,rates=zoned.tariffSnapshot,winterRate=await page.evaluate(()=>entryElectricityMode().winter)&&zoned.isWinter;
+    const expected=winterRate?(day+40*rates.nightCoef)*rates.electroWinter:(day+40*rates.nightCoef)*rates.electroBase;
+    assert.ok(Math.abs(zoned.electroCost-expected)<0.01,`two-zone charge ${zoned.electroCost}, expected ${expected}`);
+    await page.locator('#btnTabDashboard[aria-current=page]').waitFor();
+    assert.match(await text('#dashReceipt'),/День .+ · Ніч 40,00 кВт·год/);
+    const persisted=(await open()).records.find(item=>item.month===month);
+    assert.equal(persisted.electroCost,zoned.electroCost);
+    assert.equal(await current.inputValue(),'140');
+    console.log(`two-zone record: ${zoned.dCur-zoned.dPrev} day, 40 night, charge ${zoned.electroCost}, winter ${zoned.isWinter}`);
     assert.deepEqual(errors,[]);
     console.log(`${browserName}: electricity mode, saved preference, hidden inputs, history and night draft passed.`);
   }finally{await browser.close();}

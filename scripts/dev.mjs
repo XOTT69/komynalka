@@ -27,6 +27,11 @@ const pwaFixtureToken=`s1.ZGVtbw.${'42'.repeat(32)}`;
 if(pwa)await env.ACCOUNT_STORE.get('demo').fetch(new Request('https://account.internal',{method:'POST',body:JSON.stringify({login:'demo',action:'session-create',tokenHash:await sha256Hex(pwaFixtureToken),deviceName:'PWA · тест'})}));
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf'};
 let previewRelease=1,previewOffline=false;
+const demoPolicy=JSON.parse(await readFile('vercel.json','utf8')).headers[0].headers.find(header=>header.key==='Content-Security-Policy').value.replace(' upgrade-insecure-requests','');
+async function fixtureBootstrap(token){
+  await env.ACCOUNT_STORE.get('demo').fetch(new Request('https://account.internal',{method:'POST',body:JSON.stringify({login:'demo',action:'session-create',tokenHash:await sha256Hex(parseSessionToken(token).token),deviceName:'Демонстрація'})}));
+  return `localStorage.setItem('k_login','demo');localStorage.setItem('k_session','${token}');localStorage.removeItem('k_passHash');localStorage.removeItem('k_uid');const demoAuth={currentUser:null,onAuthStateChanged(cb){setTimeout(()=>cb(null),0);return()=>{};},signOut:async()=>{}};window.firebase={initializeApp(){},auth:()=>demoAuth};window.firebase.auth.GoogleAuthProvider=class{};`;
+}
 createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,`http://127.0.0.1:${port}`);
@@ -48,6 +53,7 @@ createServer(async(req,res)=>{
       const request=new Request('https://local.invalid'+url.search,{method:req.method,headers:req.headers,...(req.method==='POST'?{body:Buffer.concat(chunks)}:{})});
       const response=await worker.fetch(request,env,executionContext);if(process.env.KOMUNALKA_DEBUG==='1')console.log('Fixture API response',response.status);res.writeHead(response.status,Object.fromEntries(response.headers));return res.end(Buffer.from(await response.arrayBuffer()));
     }
+    if(demo&&url.pathname==='/__demo/bootstrap.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});return res.end(await fixtureBootstrap(sessionToken('demo')));}
     let file=path.resolve(root,'.'+decodeURIComponent(url.pathname));
     if(file!==root&&!file.startsWith(root+path.sep)){res.writeHead(403);return res.end();}
     if((await stat(file)).isDirectory())file=path.join(file,'index.html');
@@ -62,11 +68,8 @@ createServer(async(req,res)=>{
     if(demo&&!pwa&&path.basename(file)==='sw.js'){res.writeHead(404);return res.end();}
     if(demo&&path.basename(file)==='index.html'){
       let html=data.toString().replace(/<script defer src="vendor\/firebase\/[^"]+"><\/script>/g,'').replace(/<script\b[^>]*\bsrc="https:\/\/www.googletagmanager[^>]*><\/script>/g,'');
-      // Each demo server has isolated sessions: never reuse a token from an older run.
-      const token=pwa?pwaFixtureToken:sessionToken('demo');
-      await env.ACCOUNT_STORE.get('demo').fetch(new Request('https://account.internal',{method:'POST',body:JSON.stringify({login:'demo',action:'session-create',tokenHash:await sha256Hex(parseSessionToken(token).token),deviceName:'Демонстрація'})}));
-      const bootstrap=`<script>localStorage.setItem('k_login','demo');localStorage.setItem('k_session','${token}');localStorage.removeItem('k_passHash');localStorage.removeItem('k_uid');const demoAuth={currentUser:null,onAuthStateChanged(cb){setTimeout(()=>cb(null),0);return()=>{};},signOut:async()=>{}};window.firebase={initializeApp(){},auth:()=>demoAuth};window.firebase.auth.GoogleAuthProvider=class{};</script>`;
-      html=html.replace('<script defer src="app.js"',bootstrap+'<script defer src="app.js"');
+      const bootstrap=pwa?`<script>${await fixtureBootstrap(pwaFixtureToken)}</script>`:'<script src="/__demo/bootstrap.js"></script>';
+      html=html.replace(/<script defer src="analytics\.js"><\/script>/,'').replace('<script defer src="app.js"',bootstrap+'<script defer src="app.js"');
       if(pwa){
         if(previewRelease===2)html=html.replace(/(<meta name="app-build" content="[^"]+)"/, '$1-preview2"');
         html=html.replace('</body>',(await readFile('scripts/pwa-preview-controls.html','utf8'))+'</body>');
@@ -74,6 +77,6 @@ createServer(async(req,res)=>{
       html=html.replace('</body>','<div style="position:fixed;top:0;left:0;right:0;z-index:9999;padding:3px 12px;background:#2456bd;color:white;text-align:center;font:12px sans-serif;pointer-events:none">Демонстрація · вигадані дані · зміни лише в цьому перегляді</div></body>');
       data=Buffer.from(html);
     }
-    res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});res.end(data);
+    res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store',...(demo&&!pwa&&path.extname(file)==='.html'?{'Content-Security-Policy':demoPolicy}:{})});res.end(data);
   }catch{res.writeHead(404);res.end('Not found');}
 }).listen(port,'127.0.0.1',()=>console.log(`Local${pwa?' PWA demo':demo?' demo':''}: http://127.0.0.1:${port}`));

@@ -100,9 +100,8 @@
 }
 
 #tabDashboard .dashboard-summary {
-  border-radius: 25px;
-  background: radial-gradient(ellipse at 95% 0%, #2c5267 0%, transparent 55%), var(--balance-surface);
-  box-shadow: 0 12px 32px rgb(18 38 60 / .16);
+  border-radius: 14px;
+  box-shadow: none;
 }
 #tabDashboard #dashBalance { font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
 #tabDashboard #monthlyTasks {
