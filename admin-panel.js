@@ -150,6 +150,7 @@ const WORKER_URL = "https://komunproga.mikolenko-anton1.workers.dev";
                     sessionStorage.setItem('admin_expires_at', String(adminExpiresAt));
                     document.getElementById('loginScreen').classList.add('hidden');
                     document.getElementById('adminPanel').classList.remove('hidden');
+                    window.scrollTo({top:0,behavior:'instant'});
                     passwordInput.value = '';
                     otpInput.value = '';
                     otpFields.classList.add('hidden');
@@ -301,17 +302,17 @@ const WORKER_URL = "https://komunproga.mikolenko-anton1.workers.dev";
                 const authBadge = u.hasGoogle ? '<span class="badge bg-blue-50 text-blue-600">G</span>' : '<span class="badge bg-slate-100 text-slate-500">L</span>';
                 const proBadge = u.isPro ? '<span class="text-yellow-500">⭐</span>' : `<button class="give-pro badge bg-yellow-50 text-yellow-700 border border-yellow-200 hover:bg-yellow-100 cursor-pointer" data-login="${loginAttr}">+Pro</button>`;
                 const suspBadge = u.suspicious > 0 ? `<span class="badge bg-red-50 text-red-500 ml-1">⚠${u.suspicious}</span>` : '';
-                return `<tr class="border-b user-row text-xs">
-                    <td class="p-3"><input type="checkbox" class="user-checkbox" data-login="${loginAttr}" onchange="updateSelection()" ${selectedUsers.has(u.login) ? 'checked' : ''} aria-label="Вибрати ${loginAttr}"></td>
-                    <td class="p-3 font-bold text-slate-900 max-w-[180px] truncate" title="${loginAttr}">${escHtml(u.login)}${u.displayName ? `<div class="font-normal text-slate-500">${escHtml(u.displayName)}</div>` : ''}${suspBadge}</td>
-                    <td class="p-3 text-center">${authBadge}</td>
-                    <td class="p-3 text-center font-bold">${u.records || 0}</td>
-                    <td class="p-3 text-center">${u.addresses || 0}</td>
-                    <td class="p-3 text-center text-slate-400">${escHtml(u.lastMonth || '—')}</td>
-                    <td class="p-3 text-center">${Number.isFinite(Number(u.devices)) ? Number(u.devices) : '?'}</td>
-                    <td class="p-3 text-center">${proBadge}</td>
-                    <td class="p-3 text-center">${u.activeThisMonth ? '<span class="badge bg-green-50 text-green-700">Є запис</span>' : '<span class="text-slate-400">—</span>'}</td>
-                    <td class="p-3 text-center">
+                return `<tr role="row" class="border-b user-row text-xs">
+                    <td role="cell" class="p-3"><input type="checkbox" class="user-checkbox" data-login="${loginAttr}" onchange="updateSelection()" ${selectedUsers.has(u.login) ? 'checked' : ''} aria-label="Вибрати ${loginAttr}"></td>
+                    <td role="cell" class="p-3 font-bold text-slate-900 max-w-[180px] truncate" title="${loginAttr}">${escHtml(u.login)}${u.displayName ? `<div class="font-normal text-slate-500">${escHtml(u.displayName)}</div>` : ''}${suspBadge}</td>
+                    <td role="cell" data-label="Тип" class="p-3 text-center">${authBadge}</td>
+                    <td role="cell" data-label="Записи" class="p-3 text-center font-bold">${u.records || 0}</td>
+                    <td role="cell" data-label="Адреси" class="p-3 text-center">${u.addresses || 0}</td>
+                    <td role="cell" data-label="Останній" class="p-3 text-center text-slate-400">${escHtml(u.lastMonth || '—')}</td>
+                    <td role="cell" data-label="Пристрої" class="p-3 text-center">${Number.isFinite(Number(u.devices)) ? Number(u.devices) : '?'}</td>
+                    <td role="cell" data-label="План" class="p-3 text-center">${proBadge}</td>
+                    <td role="cell" data-label="Цей місяць" class="p-3 text-center">${u.activeThisMonth ? '<span class="badge bg-green-50 text-green-700">Є запис</span>' : '<span class="text-slate-400">—</span>'}</td>
+                    <td role="cell" class="p-3 text-center">
                         <div class="flex gap-1 justify-center">
                             <button data-action="view" data-login="${loginAttr}" class="admin-user-action px-2 py-1.5 bg-slate-100 rounded hover:bg-slate-200 active:scale-90 font-bold" aria-label="Деталі ${loginAttr}">Деталі</button>
                         </div>

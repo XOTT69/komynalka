@@ -556,7 +556,10 @@ function setAuthMode(mode){
   if($('authPass'))$('authPass').autocomplete=registering?'new-password':'current-password';
   if(!registering)$('passStrength')?.classList.add('hidden');
   if($('authBtnText'))$('authBtnText').textContent=registering?'Створити акаунт':'Увійти';
-  if($('authModeHint'))$('authModeHint').textContent=registering?'Новий акаунт буде окремим. Історія інших акаунтів не зміниться.':'Введіть дані свого наявного акаунта.';
+  if($('authModeHint')){
+    $('authModeHint').classList.toggle('hidden',!registering);
+    $('authModeHint').textContent=registering?'Новий акаунт матиме окрему історію.':'';
+  }
   $('authError')?.classList.add('hidden');
 }
 $('authModeLogin')?.addEventListener('click',()=>setAuthMode('login'));
@@ -1886,7 +1889,7 @@ function applyPreferences() {
     if (status) status.textContent=input.checked?'Увімкнено':'Вимкнено';
     label?.setAttribute('aria-label',`${label.querySelector('strong')?.textContent || ''}: ${input.checked?'увімкнено':'вимкнено'}`);
   }
-  if($('prefReminders')){$('prefReminders').checked=prefs.remindersEnabled;if($('remindersSettings'))$('remindersSettings').style.display=prefs.remindersEnabled?'block':'none';}
+  if($('prefReminders')){$('prefReminders').checked=prefs.remindersEnabled;$('remindersSettings')?.classList.toggle('hidden',!prefs.remindersEnabled);}
   if($('reminderTime'))$('reminderTime').value=KomunalkaReminders.notificationTime(activeSettings);
   if($('remWaterStart'))   $('remWaterStart').value  =prefs.remWaterStart  ||1;
   if($('remWaterEnd'))     $('remWaterEnd').value    =prefs.remWaterEnd    ||5;
@@ -1947,7 +1950,7 @@ $('familyRoleSelect')?.addEventListener('change',(e)=>{prefs.familyRole=e.target
 ['prefWater','prefHotWater','prefElectro','prefGas','prefElectroTwoZone','prefElectroWinter'].forEach(id=>{$(id)?.addEventListener('change',()=>{if(!saveDraft()){applyPreferences();return;}prefs.showWater=$('prefWater')?.checked??prefs.showWater;prefs.showHotWater=$('prefHotWater')?.checked??prefs.showHotWater;prefs.showElectro=$('prefElectro')?.checked??prefs.showElectro;prefs.showGas=$('prefGas')?.checked??prefs.showGas;prefs.electroTwoZone=$('prefElectroTwoZone')?.checked??prefs.electroTwoZone;prefs.electroWinter=$('prefElectroWinter')?.checked??prefs.electroWinter;applyPreferences();renderCalcCustomServices();calculatePreview();updateSmartBadges();});});
 $('prefReminders')?.addEventListener('change',function(){
   prefs.remindersEnabled = this.checked;
-  if($('remindersSettings'))$('remindersSettings').style.display=this.checked?'block':'none';
+  $('remindersSettings')?.classList.toggle('hidden',!this.checked);
   debouncedSync();checkReminders();initPush();
 });
 $('reminderTime')?.addEventListener('input',function(){

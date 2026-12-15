@@ -250,5 +250,108 @@
 #tabCalc .entry-header { background: var(--ui-surface); color: var(--ui-text); box-shadow: none; }
 #tabCalc .entry-charge-preview #heroTotal { color: var(--ui-text); }
 #entryWorkspaceSave { display: none; }
-#utilityForm .entry-savebar button { background: var(--action-bg); color: var(--action-text); }
-#utilityForm .entry-savebar button:disabled { opacity: .55; cursor: default; }
+.entry-savebar button { background: var(--action-bg); color: var(--action-text); }
+.entry-savebar button:disabled { opacity: .55; cursor: default; }
+
+/* Mobile shell and secondary screens */
+#authScreen {
+  justify-content: flex-start;
+  background: var(--ui-bg) !important;
+}
+#authScreen .auth-content { flex: none; margin-block: auto; }
+.auth-heading { margin-bottom: 18px; }
+.auth-heading p, .auth-mode-hint { color: var(--ui-muted); font-size: .875rem; }
+.auth-mode-hint { margin: 8px 0 0; text-align: center; }
+#authScreen .auth-demo-link { color: var(--brand); }
+#authScreen .preauth-feedback-open { margin-block: 10px 0; }
+#authScreen .auth-mode-switch { margin-bottom: 10px; }
+
+#remindersSettings.hidden, .reminder-channel-actions :is(button,a).hidden { display: none !important; }
+.reminder-channel-actions :is(button,a) { gap: 8px; }
+.reminder-route-test .reminder-test-fields .premium-input {
+  min-height: 48px;
+  font-size: 1rem;
+}
+.reminder-route-test .reminder-test-fields label { min-width: 0; }
+
+#aiChatPanel {
+  height: var(--chat-viewport-height, 100dvh);
+  top: var(--chat-viewport-top, 0px);
+  bottom: auto;
+}
+#aiPanelInner {
+  height: min(var(--chat-viewport-height, 82dvh), 740px);
+  min-height: 0;
+  background: var(--ui-surface) !important;
+  border-color: var(--ui-line);
+  border-radius: 24px 24px 0 0;
+}
+.ai-panel-header { gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--ui-line); }
+.ai-panel-title { min-width: 0; color: var(--ui-text); }
+.ai-panel-title > div:first-child { flex: none; }
+.ai-panel-title p { color: var(--ui-muted); font-size: .75rem; }
+#aiClearBtn, #aiCloseBtn { width: 44px; height: 44px; color: var(--ui-muted); background: var(--ui-soft); }
+#aiPanelInner .ai-context-control { padding-block: 10px; background: var(--ui-soft); }
+.ai-context-control .ai-tools:not(:has(> :not(.hidden))) { display: none; }
+.ai-chat-feedback { padding: 4px 16px; text-align: center; color: var(--ui-success); font-size: .8rem; }
+#aiMessagesList { min-height: 0; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.ai-empty-state { padding: 12px 0; }
+.ai-empty-state > p { margin-bottom: 12px; font-size: 1rem; font-weight: 720; color: var(--ui-text); }
+.ai-suggestions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap: 8px; }
+.ai-suggestion {
+  display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 8px 9px;
+  color: var(--ui-text); background: var(--ui-soft); border: 1px solid var(--ui-line);
+  border-radius: 11px; font-size: .8rem; line-height: 1.3; text-align: start;
+}
+.ai-composer { padding: 10px 12px max(12px,env(safe-area-inset-bottom)); border-top: 1px solid var(--ui-line); background: var(--ui-surface); }
+.ai-composer > div { background: var(--ui-soft); border-color: var(--ui-line); }
+#aiInput { min-width: 0; font-size: 1rem; color: var(--ui-text); }
+#aiSendBtn { width: 44px; height: 44px; color: var(--action-text); background: var(--action-bg); box-shadow: none; }
+.ai-provider-note { margin-block-start: 6px; text-align: center; color: var(--ui-muted); font-size: .75rem; }
+
+@media (max-width: 999px) {
+  #appScreen > header {
+    padding-block-start: calc(10px + env(safe-area-inset-top,0px));
+    padding-block-end: 10px;
+    padding-inline: max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));
+  }
+  /* The fixed app shell ends with the navigation, so the scroll area never extends beneath it. */
+  #appScreen > #bottomNav { position: relative !important; inset: auto !important; }
+  #appScreen #swipeContainer {
+    padding-bottom: 16px !important;
+    scroll-padding-block: 12px;
+    scrollbar-gutter: auto;
+  }
+  #providerEmailDialog .provider-email-field input { font-size: 1rem; min-height: 44px; }
+  #providerEmailDialog [data-provider-email-copy] { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 520px) {
+  #authScreen { padding: max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); }
+  #authScreen .premium-card { padding: 16px; border-radius: 20px !important; }
+  #authScreen h1 { font-size: 1.75rem; margin-bottom: 4px; }
+  #authScreen .brand-logo--auth { width: 52px; height: 52px; margin-bottom: 8px; }
+  #authForm > :not([hidden],.hidden) ~ :not([hidden],.hidden) { margin-block-start: 10px; }
+  #authForm :is(input,select,textarea) { font-size: 1rem; }
+  #authForm :is(#authSubmitBtn,#googleAuthBtn) { min-height: 48px; padding-block: 10px; }
+  #authScreen .auth-link { min-height: 44px; }
+  #authScreen .auth-mode-switch { margin-bottom: 0; }
+  #authScreen .auth-divider { margin-block: 0; padding-block: 3px; color: var(--ui-muted); opacity: 1; }
+  #appScreen #swipeContainer { padding-inline: 14px !important; }
+  #bottomNav .nav-btn { min-height: 50px; }
+  #bottomNav .nav-btn span:not(#debtBadge) { font-size: .75rem !important; }
+  #bottomNav .nav-btn i { font-size: 17px; }
+  #tabDashboard .dashboard-summary { padding: 15px; }
+  #tabCalc > .page-heading { margin-bottom: 6px; }
+  #tabCalc > .draft-status { margin-block: 0 8px; }
+  #tabCalc > .entry-header .entry-charge-preview { display: none; }
+  #tabDashboard .receipt-line { min-height: 44px; padding-block: 6px; }
+  #tabDashboard .receipt-due { padding-top: 10px; }
+  #tabDashboard .dashboard-next-meta:empty { display: none; }
+  #tabDashboard .dashboard-next-action .primary-action { min-height: 46px; }
+  #currentAddressDisplay {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+}

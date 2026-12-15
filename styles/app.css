@@ -3704,12 +3704,24 @@ body {
 #tabCalc .meter-card, #tabCalc #blockCustomServices, #tabCalc .payment-panel { padding: 16px; border-radius: 14px; }
 #tabCalc .meter-heading .w-11, #tabCalc #blockCustomServices .w-11, #tabCalc .payment-panel .w-11 { display: none; }
 .entry-month, .entry-winter { border: 1px solid var(--ui-line); background: var(--ui-surface); color: var(--ui-text); }
-.entry-savebar { position: sticky; bottom: 8px; z-index: 20; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: 14px; }
-.entry-savebar span { display: block; font-size: .8125rem; color: var(--ui-muted); }
-.entry-savebar strong { font-size: 1.25rem; }
-.entry-savebar button { flex: 1; min-height: 48px; border-radius: 8px; background: var(--brand); color: var(--ui-surface); font-weight: 600; }
-.entry-savebar button:disabled { opacity: .45; }
-#tabDashboard #dashNextActionMeta { display: none; }
+#entrySaveDock {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  width: min(calc(100% - 28px),980px);
+  margin: 0 auto 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-surface);
+}
+#appScreen:has(#tabCalc.tab-active) #entrySaveDock { display: flex; }
+#entrySaveDock span { display: block; font-size: .75rem; color: var(--ui-muted); }
+#entrySaveDock strong { font-size: clamp(1rem,4vw,1.25rem); white-space: normal; overflow-wrap: anywhere; }
+#entrySaveDock button { flex: 0 1 58%; min-width: 92px; min-height: 44px; padding-inline: 8px; border-radius: 9px; font-weight: 650; }
+
 .outstanding-link {
   display: flex;
   align-items: center;

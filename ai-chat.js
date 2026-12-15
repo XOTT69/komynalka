@@ -140,22 +140,29 @@ class KomunalkaAI {
     const btn   = document.getElementById('aiSendBtn');
     const input = document.getElementById('aiInput');
     document.getElementById('aiCancelBtn')?.classList.toggle('hidden',!v);
-    document.getElementById('aiRetryBtn')?.classList.toggle('hidden',v);
+    this._syncRetry();
     ind?.classList.toggle('hidden', !v);
     if (btn)   btn.disabled   = v;
     if (input) input.disabled = v;
     if (v) this._scrollBottom();
   }
 
+  _syncRetry() {
+    const canRetry=!this.isLoading&&this.history.some(message=>message.role==='user');
+    document.getElementById('aiRetryBtn')?.classList.toggle('hidden',!canRetry);
+  }
+
   _chatToast(text) {
     const el = document.getElementById('aiChatToast');
     if (!el) return;
     el.textContent = text;
-    el.classList.remove('opacity-0');
-    setTimeout(() => el.classList.add('opacity-0'), 2000);
+    el.classList.remove('hidden');
+    clearTimeout(this.toastTimer);
+    this.toastTimer=setTimeout(()=>el.classList.add('hidden'),2000);
   }
 
   _render() {
+    this._syncRetry();
     const container = document.getElementById('aiMessagesList');
     if (!container) return;
     if (!this.history.length) { container.innerHTML = this._emptyHTML(); return; }
@@ -211,12 +218,10 @@ class KomunalkaAI {
       { e:'📈', t:'Порівняй з минулим місяцем' },
       { e:'⚠️', t:'Є аномалії в моїх даних?' },
     ];
-    return `<div class="ai-empty-state flex flex-col items-center py-6 px-4">
-      <div class="w-16 h-16 bg-gradient-to-br from-violet-500 to-indigo-600 rounded-2xl flex items-center justify-center text-3xl mb-4 shadow-xl">🤖</div>
-      <p class="text-base font-black text-slate-900 dark:text-white mb-1">AI-помічник</p>
-      <p class="text-xs text-slate-400 text-center mb-5">Запитай про будь-яку тему або попроси пояснити витрати</p>
-      <div class="grid grid-cols-2 gap-2 w-full">
-        ${s.map(x=>`<button class="ai-suggestion text-left bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 active:scale-[0.97] transition-transform" data-text="${x.t}"><span class="text-base">${x.e}</span><p class="text-[10px] font-bold text-slate-600 dark:text-slate-300 mt-1 leading-tight">${x.t}</p></button>`).join('')}
+    return `<div class="ai-empty-state">
+      <p>З чого почнемо?</p>
+      <div class="ai-suggestions">
+        ${s.map(x=>`<button type="button" class="ai-suggestion" data-text="${x.t}"><span aria-hidden="true">${x.e}</span><span>${x.t}</span></button>`).join('')}
       </div>
     </div>`;
   }
@@ -234,9 +239,10 @@ class KomunalkaAI {
     const inner = document.getElementById('aiPanelInner');
     if (!panel || !inner) return;
     panel.classList.remove('hidden');
-    requestAnimationFrame(() => requestAnimationFrame(() => inner.classList.remove('translate-y-full')));
+    this._fitViewport();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if(this.isOpen)inner.classList.remove('translate-y-full'); }));
     this._render();
-    setTimeout(() => { document.getElementById('aiInput')?.focus(); this._scrollBottom(); }, 420);
+    if(this.history.length)this._scrollBottom();
   }
 
   close() {
@@ -244,12 +250,28 @@ class KomunalkaAI {
     const inner = document.getElementById('aiPanelInner');
     if (!inner) return;
     inner.classList.add('translate-y-full');
-    setTimeout(() => document.getElementById('aiChatPanel')?.classList.add('hidden'), 400);
+    setTimeout(() => { if(!this.isOpen)document.getElementById('aiChatPanel')?.classList.add('hidden'); }, 400);
+  }
+
+  _fitViewport() {
+    if(!this.isOpen)return;
+    const panel=document.getElementById('aiChatPanel');
+    const viewport=window.visualViewport;
+    if(!panel||!viewport)return;
+    // The keyboard can shrink the visible viewport without moving the fixed app shell.
+    if(viewport.scale!==1||window.innerHeight-viewport.height<100){
+      panel.style.removeProperty('--chat-viewport-height');
+      panel.style.removeProperty('--chat-viewport-top');
+      return;
+    }
+    panel.style.setProperty('--chat-viewport-height',`${viewport.height}px`);
+    panel.style.setProperty('--chat-viewport-top',`${viewport.offsetTop}px`);
   }
 
   toggle() { this.isOpen ? this.close() : this.open(); }
 
   init() {
+    for(const event of ['resize','scroll'])window.visualViewport?.addEventListener(event,()=>this._fitViewport());
     document.getElementById('aiUseContext')?.addEventListener('change',event=>localStorage.setItem(this._contextKey(),event.target.checked?'yes':'no'));
     document.getElementById('aiCancelBtn')?.addEventListener('click',()=>{this.cancel();this._chatToast('Запит скасовано');});
     document.getElementById('aiRetryBtn')?.addEventListener('click',()=>{

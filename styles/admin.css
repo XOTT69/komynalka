@@ -47,3 +47,61 @@ body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #
 .reliability-panel{padding:24px;margin-bottom:20px;border:1px solid var(--admin-line);border-radius:22px;background:linear-gradient(135deg,#f8fafc,#f1f6f7);color:var(--admin-text,#253046)}
 .reliability-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.reliability-heading h3{font-size:19px;font-weight:800;margin:0 0 4px}.reliability-heading p,.reliability-status{font-size:13px;color:var(--admin-muted)}.reliability-controls{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap}.reliability-controls select,.reliability-controls button{background:white;border:1px solid var(--admin-line);padding:10px 12px;border-radius:12px;min-height:44px;font-weight:700}.reliability-status{margin:16px 0}.reliability-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}.reliability-card{background:#fff;border:1px solid var(--admin-line);padding:16px;border-radius:16px}.reliability-card strong{display:block;font-size:26px;line-height:1.3}.reliability-card span{font-size:12px;color:var(--admin-muted)}.reliability-card.is-danger{background:#fff3f3;color:#a33843}.reliability-card.is-warning{background:#fff8e9;color:#83621f}.reliability-rows{display:grid;gap:8px}.reliability-row{display:grid;grid-template-columns:minmax(0,1fr) 120px 85px;gap:12px;align-items:center;background:#ffffffc9;border:1px solid var(--admin-line);padding:14px;border-radius:14px}.reliability-row h4{font-size:14px;font-weight:700;margin:0 0 4px}.reliability-row p,.reliability-row span{font-size:12px;color:var(--admin-muted);line-height:1.5}.reliability-row strong,.reliability-row span{display:block}.reliability-note,.reliability-empty{font-size:12px;line-height:1.65;color:var(--admin-muted);margin-top:14px}.reliability-note+.reliability-note{margin-top:8px}
 @media(max-width:600px){.reliability-panel{padding:16px}.reliability-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.reliability-card{padding:12px}.reliability-row{grid-template-columns:minmax(0,1fr) 85px;gap:8px}.reliability-row>div:first-child{grid-column:1/-1}.reliability-row>div:nth-child(3){text-align:right}.reliability-controls{width:100%}}
+
+#loginScreen {
+  overflow-y: auto;
+  justify-content: flex-start;
+  padding: max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));
+}
+#loginScreen .login-card { flex: none; width: min(100%,400px); margin: auto; }
+#loginScreen .login-back, #loginScreen input { min-height: 44px; }
+.admin-users-table button { min-height: 40px; }
+.admin-users-table td[data-label] { font-variant-numeric: tabular-nums; }
+.admin-user-action { white-space: normal; }
+@media (max-width: 640px) {
+  .admin-topbar { position: relative; box-shadow: none; }
+  #loginScreen .login-card { padding: 22px; }
+  .admin-header { padding: max(12px,env(safe-area-inset-top)) 12px 12px !important; gap: 10px; }
+  .admin-header .admin-brand h1 { font-size: 1rem; }
+  .admin-header-actions { gap: 6px; }
+  .admin-header-actions .back-to-app { min-height: 44px; }
+  .admin-header-actions > button { min-width: 0; min-height: 44px; display: grid; align-content: center; gap: 3px; font-size: .7rem; }
+  .admin-action-label { overflow-wrap: anywhere; line-height: 1; }
+  .admin-shell:not(.admin-header) { padding-inline: 12px; }
+  .admin-intro { margin-bottom: 12px; }
+  .admin-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin-inline: 0; gap: 4px; }
+  .admin-tabs .tab-btn { min-width: 0; min-height: 44px; padding: 6px 8px; justify-content: center; text-align: center; white-space: normal; }
+  .stat-card { min-height: 76px; padding: 10px 12px; border-radius: 14px; }
+  .system-strip { gap: 6px; margin-bottom: 12px; }
+  .system-chip { min-height: 32px; padding: 5px 9px; font-size: .75rem; }
+  #tabUsers :is(input[type=search],select) { min-height: 44px; max-width: 100%; font-size: 1rem; }
+  .admin-filter-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .admin-filter-fields > div, #tabUsers #filterActive { grid-column: 1 / -1; }
+  #tabUsers .admin-filter-fields select {
+    appearance: none;
+    width: 100%;
+    height: 44px;
+    padding: 0 27px 0 10px;
+    background-image: linear-gradient(45deg,transparent 50%,var(--admin-muted) 50%),linear-gradient(135deg,var(--admin-muted) 50%,transparent 50%);
+    background-position: right 13px center,right 8px center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+  .admin-users-toolbar, .admin-user-selection { flex-wrap: wrap; gap: 8px; }
+  .admin-users-toolbar :is(#bulkProBtn,#bulkDeleteBtn) { min-height: 44px; }
+  .admin-users-table, .admin-users-table :is(thead,tbody) { display: block; }
+  .admin-users-table thead tr { display: flex; flex-wrap: wrap; align-items: center; padding: 4px 8px; gap: 4px; }
+  .admin-users-table thead th { padding: 0 4px; font-size: .75rem; }
+  .admin-users-table thead th:not(:has(button,input)) { display: none; }
+  .admin-users-table thead button { min-height: 44px; }
+  .admin-users-table .user-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 8px; padding: 8px; }
+  .admin-users-table .user-row td { min-width: 0; padding: 6px 8px; text-align: start; overflow-wrap: anywhere; }
+  .admin-users-table .user-row td:first-child { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; }
+  .admin-users-table .user-row td:nth-child(2) { grid-area: 1 / 1 / 2 / -1; width: 100%; max-width: none; padding-inline-end: 36px; overflow: visible; white-space: normal; }
+  .admin-users-table .user-row td[data-label] { display: flex; justify-content: space-between; gap: 6px; align-items: center; border-bottom: 1px solid var(--admin-line); }
+  .admin-users-table .user-row td[data-label]::before { content: attr(data-label); color: var(--ui-muted); font-size: .7rem; }
+  .admin-users-table .user-row td:nth-child(9) { grid-column: 1 / -1; }
+  .admin-users-table .user-row td:last-child { grid-column: 1 / -1; }
+  .admin-users-table .user-row td:last-child > div { display: flex; flex-wrap: wrap; justify-content: start; }
+  .admin-users-table .admin-user-action { min-height: 44px; padding-inline: 10px; }
+}

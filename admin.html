@@ -50,16 +50,16 @@
                 </div>
                 <div class="flex gap-2 flex-wrap admin-header-actions">
                     <a id="backToApp" href="./index.html" class="back-to-app"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>У застосунок</span></a>
-                    <button data-admin-click="action1" class="header-secondary px-3 py-2 text-sm font-bold active:scale-95 transition-all" aria-label="Оновити дані" title="Оновити дані"><i class="fa-solid fa-sync mr-1"></i><span class="hidden md:inline">Оновити</span></button>
-                    <button data-admin-click="action2" class="px-3 py-2 bg-blue-500 text-white rounded-lg text-sm font-bold hover:bg-blue-600 active:scale-95 transition-all" aria-label="Створити оголошення" title="Оголошення"><i class="fa-solid fa-bullhorn mr-1"></i><span class="hidden md:inline">Оголошення</span></button>
-                    <button data-admin-click="action3" class="px-3 py-2 bg-green-600 text-white rounded-lg text-sm font-bold hover:bg-green-700 active:scale-95 transition-all" aria-label="Експортувати користувачів у CSV" title="Експорт CSV"><i class="fa-solid fa-download mr-1"></i><span class="hidden md:inline">CSV</span></button>
-                    <button data-admin-click="action4" class="px-3 py-2 bg-red-50 text-red-500 rounded-lg text-sm font-bold hover:bg-red-100 active:scale-95 transition-all" aria-label="Завершити адмінсесію" title="Вийти з адмінпанелі"><i class="fa-solid fa-sign-out-alt mr-1"></i><span class="hidden md:inline">Вийти</span></button>
+                    <button data-admin-click="action1" class="header-secondary px-3 py-2 text-sm font-bold active:scale-95 transition-all" aria-label="Оновити дані" title="Оновити дані"><i class="fa-solid fa-sync mr-1"></i><span class="admin-action-label">Оновити</span></button>
+                    <button data-admin-click="action2" class="px-3 py-2 bg-blue-500 text-white rounded-lg text-sm font-bold hover:bg-blue-600 active:scale-95 transition-all" aria-label="Створити оголошення" title="Оголошення"><i class="fa-solid fa-bullhorn mr-1"></i><span class="admin-action-label">Оголосити</span></button>
+                    <button data-admin-click="action3" class="px-3 py-2 bg-green-600 text-white rounded-lg text-sm font-bold hover:bg-green-700 active:scale-95 transition-all" aria-label="Експортувати користувачів у CSV" title="Експорт CSV"><i class="fa-solid fa-download mr-1"></i><span class="admin-action-label">CSV</span></button>
+                    <button data-admin-click="action4" class="px-3 py-2 bg-red-50 text-red-500 rounded-lg text-sm font-bold hover:bg-red-100 active:scale-95 transition-all" aria-label="Завершити адмінсесію" title="Вийти з адмінпанелі"><i class="fa-solid fa-sign-out-alt mr-1"></i><span class="admin-action-label">Вийти</span></button>
                 </div>
             </div>
         </div>
 
         <div class="admin-shell mx-auto px-4 md:px-6 py-6">
-            <div class="mb-5"><h2 class="text-2xl font-black text-slate-900">Огляд сервісу</h2><p class="admin-intro mb-0">Статистика охоплює всі акаунти. Після збою підсумки можуть оновитися із затримкою. Активний користувач — той, у кого є запис за цей місяць.</p></div>
+            <div class="mb-5"><h2 class="text-2xl font-black text-slate-900">Огляд сервісу</h2><p class="admin-intro mb-0">Активність рахується за записами поточного місяця.</p></div>
             <p id="systemIntegrations" class="text-xs text-slate-500 mb-3" role="status"></p><div class="system-strip" aria-label="Стан системи"><span id="systemApi" class="system-chip"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>API перевіряється</span><span id="systemStorage" class="system-chip"><i class="fa-solid fa-database" aria-hidden="true"></i>Сховище перевіряється</span><span id="systemProtocol" class="system-chip"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>Синхронізація</span></div>
             <!-- Stats Cards -->
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
@@ -110,24 +110,24 @@
 
             <!-- Tab: Users -->
             <div id="tabUsers">
-                <p class="admin-intro">Знайдіть користувача, відкрийте його дані та керуйте доступом. Масові дії стосуються лише відмічених рядків.</p>
+                <p class="admin-intro">Масові дії застосовуються до вибраних користувачів.</p>
                 <div class="bg-white p-4 rounded-xl border shadow-sm mb-4">
-                    <div class="flex gap-3 items-center flex-wrap">
+                    <div class="admin-filter-fields flex gap-3 items-center flex-wrap">
                         <div class="relative flex-1 min-w-[200px]">
                             <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
                             <input type="search" id="searchUsers" placeholder="Пошук за логіном або ім’ям..." data-admin-input="action11" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 rounded-lg border outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium" aria-label="Пошук користувачів">
                         </div>
-                        <select id="filterType" data-admin-change="action11" class="px-3 py-2.5 bg-slate-50 border rounded-lg text-sm font-bold outline-none">
+                        <select id="filterType" aria-label="Тип входу" data-admin-change="action11" class="px-3 py-2.5 bg-slate-50 border rounded-lg text-sm font-bold outline-none">
                             <option value="all">Усі типи входу</option>
                             <option value="google">Google</option>
                             <option value="login">Логін</option>
                         </select>
-                        <select id="filterPro" data-admin-change="action11" class="px-3 py-2.5 bg-slate-50 border rounded-lg text-sm font-bold outline-none">
+                        <select id="filterPro" aria-label="План" data-admin-change="action11" class="px-3 py-2.5 bg-slate-50 border rounded-lg text-sm font-bold outline-none">
                             <option value="all">Усі плани</option>
                             <option value="pro">Pro</option>
                             <option value="free">Без Pro</option>
                         </select>
-                        <select id="filterActive" data-admin-change="action11" class="px-3 py-2.5 bg-slate-50 border rounded-lg text-sm font-bold outline-none">
+                        <select id="filterActive" aria-label="Активність" data-admin-change="action11" class="px-3 py-2.5 bg-slate-50 border rounded-lg text-sm font-bold outline-none">
                             <option value="all">Уся активність</option>
                             <option value="active">Є запис цього місяця</option>
                             <option value="inactive">Без запису цього місяця</option>
@@ -137,9 +137,9 @@
                 </div>
 
                 <div class="bg-white rounded-xl border shadow-sm overflow-hidden">
-                    <div class="p-4 border-b flex justify-between items-center">
+                    <div class="admin-users-toolbar p-4 border-b flex justify-between items-center">
                         <h2 class="font-bold text-lg"><i class="fa-solid fa-users mr-2 text-slate-400"></i>Користувачі</h2>
-                        <div class="flex gap-2 items-center">
+                        <div class="admin-user-selection flex gap-2 items-center">
                             <span class="text-sm text-slate-400" id="usersCount">0</span>
                             <span class="text-xs text-slate-500" id="selectedCount">Вибрано: 0</span>
                             <button id="bulkProBtn" data-admin-click="action12" disabled class="px-3 py-1.5 bg-yellow-50 text-yellow-700 rounded-lg text-xs font-bold hover:bg-yellow-100 border border-yellow-200">Надати Pro</button>
@@ -147,22 +147,22 @@
                         </div>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-sm">
-                            <thead class="bg-slate-50 border-b">
-                                <tr>
-                                    <th class="text-left p-3 font-bold text-slate-500"><input type="checkbox" id="selectAll" data-admin-change="action14" aria-label="Вибрати користувачів на сторінці"></th>
-                                    <th class="text-left p-3 font-bold text-slate-500 cursor-pointer" data-admin-click="action15">Логін ↕</th>
-                                    <th class="text-center p-3 font-bold text-slate-500">Тип</th>
-                                    <th class="text-center p-3 font-bold text-slate-500 cursor-pointer" data-admin-click="action16">Записи ↕</th>
-                                    <th class="text-center p-3 font-bold text-slate-500">Адреси</th>
-                                    <th class="text-center p-3 font-bold text-slate-500 cursor-pointer" data-admin-click="action17">Останній ↕</th>
-                                    <th class="text-center p-3 font-bold text-slate-500">Пристрої</th>
-                                    <th class="text-center p-3 font-bold text-slate-500">Pro</th>
-                                    <th class="text-center p-3 font-bold text-slate-500">Цей місяць</th>
-                                    <th class="text-center p-3 font-bold text-slate-500">Дії</th>
+                        <table class="admin-users-table w-full text-sm" role="table">
+                            <thead class="bg-slate-50 border-b" role="rowgroup">
+                                <tr role="row">
+                                    <th role="columnheader" class="text-left p-3 font-bold text-slate-500"><input type="checkbox" id="selectAll" data-admin-change="action14" aria-label="Вибрати користувачів на сторінці"></th>
+                                    <th role="columnheader" class="text-left p-3 font-bold text-slate-500 "><button type="button" data-admin-click="action15" aria-label="Сортувати: Логін">Логін ↕</button></th>
+                                    <th role="columnheader" class="text-center p-3 font-bold text-slate-500">Тип</th>
+                                    <th role="columnheader" class="text-center p-3 font-bold text-slate-500 "><button type="button" data-admin-click="action16" aria-label="Сортувати: Записи">Записи ↕</button></th>
+                                    <th role="columnheader" class="text-center p-3 font-bold text-slate-500">Адреси</th>
+                                    <th role="columnheader" class="text-center p-3 font-bold text-slate-500 "><button type="button" data-admin-click="action17" aria-label="Сортувати: Останній">Останній ↕</button></th>
+                                    <th role="columnheader" class="text-center p-3 font-bold text-slate-500">Пристрої</th>
+                                    <th role="columnheader" class="text-center p-3 font-bold text-slate-500">Pro</th>
+                                    <th role="columnheader" class="text-center p-3 font-bold text-slate-500">Цей місяць</th>
+                                    <th role="columnheader" class="text-center p-3 font-bold text-slate-500">Дії</th>
                                 </tr>
                             </thead>
-                            <tbody id="usersTableBody"></tbody>
+                            <tbody id="usersTableBody" role="rowgroup"></tbody>
                         </table>
                     </div>
                     <div class="p-3 border-t flex justify-between items-center">
