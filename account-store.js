@@ -1,7 +1,7 @@
 import {Buffer} from 'node:buffer';
 import {timingSafeEqual} from 'node:crypto';
 import {metricsAction,pruneMetrics} from './service-metrics.js';
-import {pushConfigured,validateSubscription,deliverReminders,sendReminder} from './push-delivery.js';
+import {pushConfigured,validateSubscription,deliverReminders,sendReminder,notificationTestTarget,reminderAppLink} from './push-delivery.js';
 import {sendTelegram} from './telegram.js';
 import {accountSummary,directoryAction} from './admin-directory.js';
 /* A serialized authority for each account; the original KV snapshot is retained.
@@ -63,11 +63,18 @@ export class AccountStore {
         const now=Date.now();let sessions=(await this.ctx.storage.get('admin-sessions')||[]).filter(item=>item.expiresAt>now);
         if(action==='admin-session-create'){
           if(!/^[a-f0-9]{64}$/.test(body.tokenHash||''))return Response.json({error:'INVALID_TOKEN'},{status:400});
-          sessions=[...sessions,{tokenHash:body.tokenHash,createdAt:now,expiresAt:now+Math.max(300000,Math.min(Number(body.ttl)||3600000,7200000))}].slice(-8);
-          await this.ctx.storage.put('admin-sessions',sessions);return Response.json({success:true,expiresAt:sessions.at(-1).expiresAt});
+          const factorId=body.factorId||'', updates={};
+          if(factorId){
+            const checkpoint=await this.ctx.storage.get('admin-totp-checkpoint');
+            if(!Number.isSafeInteger(body.counter)||(checkpoint?.factorId===factorId&&body.counter<=checkpoint.counter))return Response.json({success:false});
+            updates['admin-totp-checkpoint']={factorId,counter:body.counter};
+          }
+          sessions=[...sessions,{tokenHash:body.tokenHash,factorId,createdAt:now,expiresAt:now+Math.max(300000,Math.min(Number(body.ttl)||3600000,7200000))}].slice(-8);
+          await this.ctx.storage.put({...updates,'admin-sessions':sessions});
+          return Response.json({success:true,expiresAt:sessions.at(-1).expiresAt});
         }
         if(action==='admin-session-verify'){
-          const session=sessions.find(item=>item.tokenHash===body.tokenHash);await this.ctx.storage.put('admin-sessions',sessions);
+          const session=sessions.find(item=>item.tokenHash===body.tokenHash&&(item.factorId||'')===(body.factorId||''));await this.ctx.storage.put('admin-sessions',sessions);
           return Response.json({success:Boolean(session),expiresAt:session?.expiresAt||null},{status:session?200:401});
         }
         if(action==='admin-session-revoke'){
@@ -183,8 +190,13 @@ export class AccountStore {
           if(!telegram.chatId||!this.env.TG_BOT_TOKEN)return Response.json({error:'TELEGRAM_NOT_CONNECTED'},{status:409});
           const now=Date.now();
           if(now-(telegram.testAttemptAt||0)<60000)return Response.json({error:'TEST_RATE_LIMITED'},{status:429});
+          const target=notificationTestTarget(state.value,body.target);
+          if(body.target!=null&&!target)return Response.json({error:'INVALID_TEST_TARGET'},{status:400});
+          const message=target
+            ? 'Комуналка · тест переходу. Відкрити лист або показники:\n'+reminderAppLink(target)
+            : 'Комуналка · тестове повідомлення. Нагадування до цього чату підключені.';
           await this.ctx.storage.put('telegram',{...telegram,testAttemptAt:now});
-          const status=await sendTelegram(this.env,telegram.chatId,'Комуналка · тестове повідомлення. Нагадування до цього чату підключені.');
+          const status=await sendTelegram(this.env,telegram.chatId,message);
           if(status<200||status>=300)return Response.json({error:'TELEGRAM_TEST_FAILED'},{status:502});
           await this.ctx.storage.put('telegram',{...telegram,testAttemptAt:now,lastTestAt:now});
           return Response.json({success:true,sentAt:now});
@@ -222,9 +234,11 @@ export class AccountStore {
           if(!entry)return Response.json({error:'PUSH_NOT_CONNECTED'},{status:409});
           const now=Date.now();
           if(now-(entry.testAttemptAt||0)<60000)return Response.json({error:'TEST_RATE_LIMITED'},{status:429});
+          const target=notificationTestTarget(state.value,body.target);
+          if(body.target!=null&&!target)return Response.json({error:'INVALID_TEST_TARGET'},{status:400});
           entry.testAttemptAt=now;
           await this.ctx.storage.put('push',push);
-          let status;try{status=await sendReminder(this.env,entry.subscription,{title:'Комуналка · тест',body:'Тестове сповіщення від Комуналки. Підключення перевірено.',tag:`komunalka-test-${now}`});}catch{status=503;}
+          let status;try{status=await sendReminder(this.env,entry.subscription,{title:'Комуналка · тест',body:target?'Натисніть, щоб відкрити готовий лист або поле показників.':'Тестове сповіщення від Комуналки. Підключення перевірено.',tag:`komunalka-test-${now}`,...target});}catch{status=503;}
           if(status===404||status===410){push.subscriptions=push.subscriptions.filter(e=>e!==entry);await this.ctx.storage.put('push',push);if(!push.subscriptions.length&&!(await this.ctx.storage.get('telegram'))?.chatId)await this.ctx.storage.deleteAlarm();return Response.json({error:'PUSH_NOT_CONNECTED'},{status:409});}
           if(status<200||status>=300)return Response.json({error:'PUSH_TEST_FAILED'},{status:502});
           entry.lastTestAt=now;

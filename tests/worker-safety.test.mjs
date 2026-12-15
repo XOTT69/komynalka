@@ -107,7 +107,10 @@ test('push test reaches only the signed-in account’s subscribed device, with a
     const alien=await worker.fetch(req('bob',{action:'push_test',endpoint:subscription.endpoint}),env);assert.equal(alien.status,409);assert.equal((await alien.json()).error,'PUSH_NOT_CONNECTED');
     assert.equal((await worker.fetch(new Request('https://test.workers.dev',{method:'POST',body:JSON.stringify({action:'push_test',endpoint:subscription.endpoint})}),env)).status,401);
     assert.equal((await worker.fetch(req('anna',{action:'push_test',endpoint:subscription.endpoint+'-other'}),env)).status,409);
-    const sent=await worker.fetch(req('anna',{action:'push_test',endpoint:subscription.endpoint}),env);assert.equal(sent.status,200);assert.ok((await sent.json()).sentAt>0);
+    const target={addressId:'home',id:'water',cycle:'2026-08'};
+    const bad=await worker.fetch(req('anna',{action:'push_test',endpoint:subscription.endpoint,target:{...target,cycle:'2026-13'}}),env);
+    assert.equal(bad.status,400);assert.equal((await bad.json()).error,'INVALID_TEST_TARGET');assert.equal(delivered,0);
+    const sent=await worker.fetch(req('anna',{action:'push_test',endpoint:subscription.endpoint,target}),env);assert.equal(sent.status,200);assert.ok((await sent.json()).sentAt>0);
     const again=await worker.fetch(req('anna',{action:'push_test',endpoint:subscription.endpoint}),env);assert.equal(again.status,429);assert.equal((await again.json()).error,'TEST_RATE_LIMITED');
     assert.ok((await(await worker.fetch(req('anna',{action:'push_status',endpoint:subscription.endpoint}),env)).json()).lastTestAt>0);
     assert.equal(delivered,1);assert.deepEqual(JSON.parse(values.get('anna')),legacy);

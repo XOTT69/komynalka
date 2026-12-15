@@ -7,7 +7,7 @@ import {deliverReminders} from '../push-delivery.js';
 import {environment,legacyAccount} from './helpers.mjs';
 const hash=createHash('sha256').update('test-password').digest('hex');
 const auth=login=>`Bearer login:${Buffer.from(login).toString('base64')}:${hash}`;
-const account=(login,action)=>new Request('https://test.workers.dev/',{method:'POST',headers:{Authorization:auth(login),'Content-Type':'application/json'},body:JSON.stringify({action})});
+const account=(login,action,fields={})=>new Request('https://test.workers.dev/',{method:'POST',headers:{Authorization:auth(login),'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
 const incoming=(text,secret)=>new Request('https://test.workers.dev/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':secret,'Content-Type':'application/json'},body:JSON.stringify({message:{chat:{id:12345,type:'private'},text}})});
 test('Telegram requires an authenticated account and private webhook, links once, and never changes readings',async()=>{
  const originalFetch=globalThis.fetch,calls=[];
@@ -24,7 +24,14 @@ test('Telegram requires an authenticated account and private webhook, links once
   assert.equal(values.has(`tg-link:${token}`),false);assert.equal(values.get('tg-chat:12345'),'anna');
   assert.deepEqual(JSON.parse(values.get('anna')),legacy);
   assert.equal((await worker.fetch(new Request('https://test.workers.dev/',{method:'POST',body:JSON.stringify({action:'telegram_test'})}),env)).status,401);
-  const tested=await worker.fetch(account('anna','telegram_test'),env);assert.equal(tested.status,200);assert.ok((await tested.json()).sentAt>0);
+  const target={addressId:'home',id:'water',cycle:'2026-08'};
+  const rejected=await worker.fetch(account('anna','telegram_test',{target:{...target,addressId:'other'}}),env);
+  assert.equal(rejected.status,400);
+  const tested=await worker.fetch(account('anna','telegram_test',{target}),env);assert.equal(tested.status,200);assert.ok((await tested.json()).sentAt>0);
+  const reminderUrl=new URL(calls.filter(call=>call.url.endsWith('/sendMessage')).at(-1).body.text.split('\n').at(-1));
+  assert.equal(reminderUrl.origin,'https://mykomunalka.pp.ua');
+  assert.deepEqual(Object.fromEntries(reminderUrl.searchParams),{address:'home',reminder:'water',month:'2026-08'});
+  assert.equal(reminderUrl.hash,'#calc');
   const again=await worker.fetch(account('anna','telegram_test'),env);assert.equal(again.status,429);assert.equal((await again.json()).error,'TEST_RATE_LIMITED');
   assert.ok((await(await worker.fetch(account('anna','telegram_status'),env)).json()).lastTestAt>0);
   assert.equal(calls.filter(call=>call.url.endsWith('/sendMessage')).length>=2,true);

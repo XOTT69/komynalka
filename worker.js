@@ -1,3 +1,4 @@
+import {adminTotpCounter,decodeAdminTotpSecret} from './admin-totp.js';
 import {metricOperation,recordMetrics} from './service-metrics.js';
 import {accountSummary} from './admin-directory.js';
 import {pushConfigured} from './push-delivery.js';
@@ -11,7 +12,7 @@ export {AccountStore} from './account-store.js';
 // КОМУНАЛКА Worker — синхронізація, сесії, нагадування та адміністрування
 // ============================================================
 
-const WORKER_VERSION='5.22.0';
+const WORKER_VERSION='5.23.0';
 const CORS = {
   'Cache-Control':'no-store',
   'X-Content-Type-Options':'nosniff',
@@ -238,7 +239,7 @@ const handler = {
       return err('Method not allowed', 405);
     } catch (e) {
       console.error('Worker:', e?.message);
-      const clientError=['PUSH_NOT_CONNECTED','TELEGRAM_NOT_CONNECTED','TEST_RATE_LIMITED','PUSH_TEST_FAILED','TELEGRAM_TEST_FAILED'];
+      const clientError=['PUSH_NOT_CONNECTED','TELEGRAM_NOT_CONNECTED','TEST_RATE_LIMITED','PUSH_TEST_FAILED','TELEGRAM_TEST_FAILED','INVALID_TEST_TARGET'];
       return err(clientError.includes(e.message)?e.message:e.status===409?'CONFLICT':e.message==='ACCOUNT_STORE_NOT_CONFIGURED'?'SERVER_UPDATE_REQUIRED':'Internal server error',e.status||503);
     }
   }
@@ -359,11 +360,11 @@ async function doPost(req, env, ip, fp, observation) {
       if(result.previousChatId)await env.KV.delete(`tg-chat:${result.previousChatId}`);
       return ok({success:true});
     }
-    case 'telegram_test':return ok(await accountRequest(env,login,{action:'telegram-test'}));
+    case 'telegram_test':return ok(await accountRequest(env,login,{action:'telegram-test',target:body.target}));
     case 'push_subscribe':return ok(await accountRequest(env,login,{action:'push-subscribe',subscription:body.subscription}));
     case 'push_unsubscribe':return ok(await accountRequest(env,login,{action:'push-unsubscribe',endpoint:body.endpoint}));
     case 'push_status':return ok(await accountRequest(env,login,{action:'push-status',endpoint:body.endpoint}));
-    case 'push_test':return ok(await accountRequest(env,login,{action:'push-test',endpoint:body.endpoint}));
+    case 'push_test':return ok(await accountRequest(env,login,{action:'push-test',endpoint:body.endpoint,target:body.target}));
     case 'change_password':  return doChangePass(body, env, login, userData, auth, fp);
     case 'recovery_create': return doRecoveryCreate(body,env,login,userData,auth);
     case 'account_export':   return doAccountExport(userData,login);
@@ -751,17 +752,30 @@ async function doAiChat(body, env, login) {
 
 async function doAdmin(action, body, env, ip) {
   if(!env.ADMIN_PASS)return err('ADMIN_NOT_CONFIGURED',503);
+  const totpRequired=Boolean(env.ADMIN_TOTP_SECRET)||env.ADMIN_TOTP_REQUIRED==='true';
+  const totpKey=totpRequired?decodeAdminTotpSecret(env.ADMIN_TOTP_SECRET):null;
+  if(totpRequired&&!totpKey)return err('ADMIN_TOTP_NOT_CONFIGURED',503);
+  const factorId=totpKey?await sha256(Array.from(totpKey).join(',')):'';
   if (action === 'admin_login') {
     const ipKey=(await sha256(String(ip||'unknown'))).slice(0,24);if(!await rateLimit(env,`admin-login:${ipKey}`,5,900000))return err('TOO_MANY_ATTEMPTS',429);
     const ih = await sha256(body.pass || '');
     const ah = await sha256(env.ADMIN_PASS);
     if (ih !== ah) return err('WRONG_PASSWORD', 403);
-    const token=createOpaqueToken(32),created=await specialRequest(env,'security',{action:'admin-session-create',tokenHash:await sha256(token),ttl:3600000});
+    let counter;
+    if(totpKey){
+      if(!body.otp)return err('ADMIN_TOTP_REQUIRED',401);
+      if(!await rateLimit(env,'admin-totp',12,900000))return err('TOO_MANY_ATTEMPTS',429);
+      counter=await adminTotpCounter(totpKey,body.otp);
+      if(counter===null)return err('ADMIN_TOTP_INVALID',403);
+    }
+    const token=createOpaqueToken(32);
+    const created=await specialRequest(env,'security',{action:'admin-session-create',tokenHash:await sha256(token),ttl:3600000,factorId,counter});
+    if(!created.success)return err('ADMIN_TOTP_INVALID',403);
     return ok({success:true,token,expiresAt:created.expiresAt});
   }
   const { adminToken } = body;
   if (!adminToken) return err('UNAUTHORIZED', 401);
-  const tokenHash=await sha256(adminToken),verified=await specialRequest(env,'security',{action:'admin-session-verify',tokenHash}).catch(()=>null);
+  const tokenHash=await sha256(adminToken),verified=await specialRequest(env,'security',{action:'admin-session-verify',tokenHash,factorId}).catch(()=>null);
   if(!verified?.success)return err('UNAUTHORIZED',401);
   if(action==='admin_logout'){await specialRequest(env,'security',{action:'admin-session-revoke',tokenHash});return ok({success:true});}
   const audited=['admin_give_pro','admin_revoke_pro','admin_delete_user','admin_broadcast','admin_reset_password','admin_delete_tariff','admin_clear_tariffs','admin_verify_tariff','admin_feedback_update'].includes(action);

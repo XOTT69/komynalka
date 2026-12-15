@@ -32,6 +32,21 @@ export async function sendReminder(env,subscription,message){
   finally{clearTimeout(timer);}
   return response.status;
 }
+export function notificationTestTarget(account, selection) {
+  const {addressId, id, cycle}=selection||{};
+  if(typeof addressId!=='string'||addressId.length>200||!['water','electro','gas'].includes(id)
+    ||typeof cycle!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(cycle))return null;
+  const addresses=account.addresses||[{id:'default',prefs:account.prefs}];
+  const address=addresses.find(item=>String(item.id)===addressId&&!item.archivedAt);
+  if(!address||!R.schedule(address,account.accountSettings).some(item=>item.id===id&&item.active&&item.enabled))return null;
+  return {addressId,reminder:{id,cycle}};
+}
+
+export function reminderAppLink({addressId,reminder}) {
+  const query=new URLSearchParams({address:addressId,reminder:reminder.id,month:reminder.cycle});
+  return 'https://mykomunalka.pp.ua/index.html?'+query+'#calc';
+}
+
 function telegramReminderLinks(reminders){
   const addressIndexes=new Map();
   const lines=[];
@@ -39,9 +54,8 @@ function telegramReminderLinks(reminders){
   for(const reminder of reminders){
     const addressId=String(reminder.addressId||'default');
     if(!addressIndexes.has(addressId))addressIndexes.set(addressId,addressIndexes.size+1);
-    const query='address='+encodeURIComponent(addressId)+'&reminder='+encodeURIComponent(reminder.id)+'&month='+reminder.cycle;
     const label=String(reminder.label).replace(/\s+/g,' ').trim().slice(0,70);
-    const line=`Адреса ${addressIndexes.get(addressId)} · ${label}: https://mykomunalka.pp.ua/index.html?${query}#calc`;
+    const line=`Адреса ${addressIndexes.get(addressId)} · ${label}: ${reminderAppLink({addressId,reminder})}`;
     if(size+line.length+1>3300)return [...lines,'Решта нагадувань — у застосунку.'].join('\n');
     lines.push(line);
     size+=line.length+1;

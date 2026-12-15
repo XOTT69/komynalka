@@ -20,6 +20,7 @@ if(process.argv.includes('--admin-load')){
  for(let i=0;i<60;i++){const id=(1759220000000+i)+'-abcdefgh';seed['feedback:'+id]={id,type:i%2?'idea':'problem',status:'new',login:'fixture-'+String(i).padStart(3,'0'),message:i===59?'Корисно додати наступний крок для оплати':'Тестове звернення — усі дані вигадані',createdAt:new Date(1759220000000+i).toISOString()};}
 }
 const root=path.resolve('dist'),{env,executionContext}=environment(seed);
+if(demo&&process.env.KOMUNALKA_DEMO_ADMIN_TOTP)env.ADMIN_TOTP_SECRET=process.env.KOMUNALKA_DEMO_ADMIN_TOTP;
 env.ALLOWED_ORIGINS=`http://127.0.0.1:${port},http://localhost:${port}`;
 // A cached fixture HTML must still sign into the isolated fixture after a server
 // restart. This deliberately public test token is never used outside localhost.

@@ -121,15 +121,25 @@ const WORKER_URL = "https://komunproga.mikolenko-anton1.workers.dev";
 
         // =================== AUTH ===================
         async function adminLogin() {
-            const pass = document.getElementById('adminPass').value;
+            const passwordInput = document.getElementById('adminPass');
+            const otpInput = document.getElementById('adminOtp');
+            const otpFields = document.getElementById('adminOtpFields');
             const errEl = document.getElementById('loginError');
             const btn = document.getElementById('loginBtn');
+            if (btn.disabled) return;
+            const needsOtp = !otpFields.classList.contains('hidden');
+            const pass = passwordInput.value, otp = otpInput.value.trim();
+            const showError = message => {
+                errEl.textContent = message;
+                errEl.classList.remove('hidden');
+            };
             errEl.classList.add('hidden');
-            if (!pass) { errEl.textContent = 'Введіть пароль'; errEl.classList.remove('hidden'); return; }
-            btn.textContent = 'Завантаження...';
+            if (!pass) { showError('Введіть пароль'); passwordInput.focus(); return; }
+            if (needsOtp && !/^\d{6}$/.test(otp)) { showError('Введіть 6 цифр з автентифікатора'); otpInput.focus(); return; }
+            btn.textContent = 'Перевіряємо…';
             btn.disabled = true;
             try {
-                const res = await fetch(WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'admin_login', pass }) });
+                const res = await fetch(WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'admin_login', pass, otp }) });
                 const data = await res.json();
                 if (data.success && data.token) {
                     adminToken = data.token;
@@ -140,20 +150,33 @@ const WORKER_URL = "https://komunproga.mikolenko-anton1.workers.dev";
                     sessionStorage.setItem('admin_expires_at', String(adminExpiresAt));
                     document.getElementById('loginScreen').classList.add('hidden');
                     document.getElementById('adminPanel').classList.remove('hidden');
-                    document.getElementById('adminPass').value = '';
+                    passwordInput.value = '';
+                    otpInput.value = '';
+                    otpFields.classList.add('hidden');
                     loadStats();
                     startSessionTimer();
                     restoreAdminTab();
-                } else {
-                    errEl.textContent = res.status === 429 ? 'Забагато спроб. Зачекайте.' : data.error === 'ADMIN_NOT_CONFIGURED' ? 'Адміндоступ не налаштовано на сервері' : 'Неправильний пароль';
-                    errEl.classList.remove('hidden');
+                    return;
                 }
-            } catch (e) {
-                errEl.textContent = "Помилка з'єднання";
-                errEl.classList.remove('hidden');
+                const errors = {
+                    ADMIN_TOTP_INVALID: 'Код недійсний або вже використаний. Дочекайтеся наступного коду в автентифікаторі.',
+                    ADMIN_NOT_CONFIGURED: 'Адміндоступ ще не налаштовано на сервері.',
+                    ADMIN_TOTP_NOT_CONFIGURED: 'Ключ другого фактора потрібно перевірити в Cloudflare.',
+                    WRONG_PASSWORD: 'Неправильний пароль.',
+                    TOO_MANY_ATTEMPTS: 'Забагато спроб. Зачекайте до 15 хвилин.'
+                };
+                if (['ADMIN_TOTP_REQUIRED','ADMIN_TOTP_INVALID'].includes(data.error)) {
+                    otpFields.classList.remove('hidden');
+                    otpInput.value = '';
+                    otpInput.focus();
+                }
+                if (data.error !== 'ADMIN_TOTP_REQUIRED') showError(errors[data.error] || 'Не вдалося увійти.');
+            } catch {
+                showError('Не вдалося з’єднатися із сервером.');
+            } finally {
+                btn.textContent = otpFields.classList.contains('hidden') ? 'Увійти' : 'Підтвердити вхід';
+                btn.disabled = false;
             }
-            btn.textContent = 'Увійти';
-            btn.disabled = false;
         }
 
         function adminLogout() {
@@ -646,7 +669,7 @@ const WORKER_URL = "https://komunproga.mikolenko-anton1.workers.dev";
         }
 
         // =================== KEYBOARD ===================
-        document.getElementById('adminPass').addEventListener('keydown', e => { if (e.key === 'Enter') adminLogin(); });
+        for (const id of ['adminPass','adminOtp']) document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') adminLogin(); });
         document.getElementById('directUserSearch')?.addEventListener('keydown', e => { if (e.key === 'Enter') directViewUser(); });
         document.getElementById('passwordForm').addEventListener('submit', saveNewPassword);
 

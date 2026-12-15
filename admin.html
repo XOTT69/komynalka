@@ -26,8 +26,12 @@
             </div>
             <label for="adminPass" class="block text-sm font-bold mb-2">Пароль адміністратора</label>
             <input type="password" id="adminPass" autocomplete="current-password" placeholder="Введіть пароль" class="w-full p-4 border rounded-xl mb-4 outline-none focus:ring-2 focus:ring-blue-500 font-medium">
+            <div id="adminOtpFields" class="hidden mb-4">
+                <label for="adminOtp" class="block text-sm font-bold mb-2">Код із застосунку-автентифікатора</label>
+                <input id="adminOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6 цифр" class="w-full p-4 border rounded-xl outline-none focus:ring-2 focus:ring-blue-500 font-medium">
+            </div>
             <button data-admin-click="action0" id="loginBtn" class="w-full bg-blue-600 text-white font-bold py-4 rounded-xl hover:bg-blue-700 active:scale-95 transition-all">Увійти</button>
-            <p id="loginError" class="text-red-500 text-sm text-center mt-3 hidden font-bold"></p>
+            <p id="loginError" role="alert" class="text-red-500 text-sm text-center mt-3 hidden font-bold"></p>
             <a href="./index.html" class="back-to-app login-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Повернутися в Комуналку</a>
         </div>
     </div>

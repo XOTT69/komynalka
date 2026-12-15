@@ -430,13 +430,31 @@
       <span class="text-sm font-black text-slate-900 dark:text-white"><i class="fa-solid fa-bell text-brand mr-2"></i>Нагадування</span>
       <label for="prefReminders" class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="prefReminders" class="sr-only peer" aria-label="Нагадування для цієї адреси"><div class="w-11 h-6 bg-slate-200 dark:bg-white/10 rounded-full peer-checked:bg-brand transition-colors"></div><div class="absolute left-0.5 top-0.5 bg-white w-5 h-5 rounded-full transition-transform shadow-sm peer-checked:translate-x-5"></div></label>
     </div>
-    <div id="remindersDisabledNotice" class="reminder-disabled-state"><span class="settings-icon"><i class="fa-regular fa-bell" aria-hidden="true"></i></span><div><strong>Пауза для цієї адреси</strong><p>Увімкніть нагадування, виберіть дні й час. Telegram і Push допоможуть не пропустити передачу показників.</p></div></div><div id="remindersSettings" class="hidden reminder-workspace border-t border-slate-100 dark:border-white/5">
+    <div id="remindersDisabledNotice" class="reminder-disabled-state"><span class="settings-icon"><i class="fa-regular fa-bell" aria-hidden="true"></i></span><div><strong>Пауза для цієї адреси</strong><p>Увімкніть нагадування, щоб налаштувати розклад. Канали доставки можна перевірити нижче.</p></div></div><div id="remindersSettings" class="hidden reminder-workspace border-t border-slate-100 dark:border-white/5">
       <section class="reminder-schedule-card" aria-labelledby="reminderScheduleTitle">
         <div class="reminder-section-heading"><span class="settings-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></span><div><h4 id="reminderScheduleTitle">Коли нагадувати</h4><p>Один час для Push і Telegram</p></div></div>
         <label class="reminder-time-field" for="reminderTime"><span><strong>Час сповіщення</strong><small>За київським часом</small></span><input type="time" id="reminderTime" value="09:00" step="60" aria-describedby="reminderTimeHint"></label>
         <p id="reminderTimeHint" class="reminder-time-hint"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Синхронізується між вашими пристроями</p>
         <div class="reminder-next" role="status" aria-live="polite"><span>Наступне сповіщення</span><strong id="reminderNextDate">Перевіряємо розклад…</strong><p id="reminderNextServices"></p><small id="reminderChannelsText">Перевіряємо канали…</small></div>
       </section>
+      <section class="reminder-section reminder-rules" aria-labelledby="reminderRulesTitle">
+        <div class="reminder-group-title"><div><span>Розклад послуг</span><h4 id="reminderRulesTitle">Що нагадувати</h4></div><small>Для цієї адреси</small></div>
+        <p class="reminder-rules-note"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>Після фактичної передачі натисніть «Вже передав» — повідомлення зупиняться до наступного періоду.</span></p>
+      <!-- Приховані legacy inputs (використовуються в saveSettings) -->
+      <input type="number" id="remWaterStart" class="sr-only" min="1" max="31" value="1">
+      <input type="number" id="remWaterEnd" class="sr-only" min="1" max="31" value="5">
+      <input type="number" id="remElectroStart" class="sr-only" min="1" max="31" value="28">
+      <input type="number" id="remElectroEnd" class="sr-only" min="1" max="31" value="3">
+      <input type="number" id="remGasStart" class="sr-only" min="1" max="31" value="1">
+      <input type="number" id="remGasEnd" class="sr-only" min="1" max="31" value="5">
+      <!-- Кастомні нагадування -->
+      <div class="reminder-list-wrap">
+        <div id="customRemindersList" class="space-y-2"></div>
+        <button id="addCustomReminderBtn" type="button" class="reminder-add"><i class="fa-solid fa-plus" aria-hidden="true"></i> Додати своє нагадування</button>
+      </div>
+      </section>
+    </div>
+    <div class="reminder-workspace border-t border-slate-100 dark:border-white/5">
       <section class="reminder-section" aria-labelledby="reminderChannelsTitle">
         <div class="reminder-group-title"><div><span>Канали доставки</span><h4 id="reminderChannelsTitle">Куди надсилати</h4></div><small>Можна обрати обидва</small></div>
         <div class="reminder-channel-grid">
@@ -454,22 +472,20 @@
             <p class="telegram-setup-note">Посилання діє 10 хвилин. Для відписки можна також надіслати боту /stop.</p>
           </article>
         </div>
-      </section>
-      <section class="reminder-section reminder-rules" aria-labelledby="reminderRulesTitle">
-        <div class="reminder-group-title"><div><span>Розклад послуг</span><h4 id="reminderRulesTitle">Що нагадувати</h4></div><small>Для цієї адреси</small></div>
-        <p class="reminder-rules-note"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>Після фактичної передачі натисніть «Вже передав» — повідомлення зупиняться до наступного періоду.</span></p>
-      <!-- Приховані legacy inputs (використовуються в saveSettings) -->
-      <input type="number" id="remWaterStart" class="sr-only" min="1" max="31" value="1">
-      <input type="number" id="remWaterEnd" class="sr-only" min="1" max="31" value="5">
-      <input type="number" id="remElectroStart" class="sr-only" min="1" max="31" value="28">
-      <input type="number" id="remElectroEnd" class="sr-only" min="1" max="31" value="3">
-      <input type="number" id="remGasStart" class="sr-only" min="1" max="31" value="1">
-      <input type="number" id="remGasEnd" class="sr-only" min="1" max="31" value="5">
-      <!-- Кастомні нагадування -->
-      <div class="reminder-list-wrap">
-        <div id="customRemindersList" class="space-y-2"></div>
-        <button id="addCustomReminderBtn" type="button" class="reminder-add"><i class="fa-solid fa-plus" aria-hidden="true"></i> Додати своє нагадування</button>
-      </div>
+        <details id="reminderTestOptions" class="reminder-route-test" hidden>
+          <summary>Надіслати тест із переходом</summary>
+          <div class="reminder-test-fields">
+            <label for="reminderTestService">Послуга<select id="reminderTestService" class="premium-input"></select></label>
+            <label for="reminderTestMonth">Місяць<input id="reminderTestMonth" class="premium-input" type="month"></label>
+          </div>
+          <p>Тест для поточної адреси відкриє готовий лист або поле показників. Якщо за місяць є кілька записів, відкриється історія.</p>
+          <div class="reminder-channel-actions">
+            <button id="testPushRouteBtn" type="button" class="button-secondary hidden">Надіслати Push</button>
+            <button id="testTelegramRouteBtn" type="button" class="button-secondary hidden">Надіслати в Telegram</button>
+          </div>
+          <p id="pushRouteTestStatus" class="reminder-test-status" role="status" aria-live="polite"></p>
+          <p id="telegramRouteTestStatus" class="reminder-test-status" role="status" aria-live="polite"></p>
+        </details>
       </section>
     </div>
   </div></div></section><section id="settings-reports" class="settings-panel hidden" aria-label="Аналітика та звіти"><button type="button" class="settings-back" data-settings-back=""><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Усі налаштування</button><div class="settings-panel-heading"><h3 tabindex="-1">Аналітика та звіти</h3><p>Витрати, динаміка й досягнення</p></div><div class="settings-panel-content"><button type="button" id="moreAnalyticsBtn" class="premium-card p-4 w-full text-left"><i class="fa-solid fa-chart-line mr-2 text-brand"></i>Аналітика та звіти</button><button id="yearReportBtn" class="w-full premium-card p-4 flex items-center justify-between active:scale-[0.98] transition-transform">

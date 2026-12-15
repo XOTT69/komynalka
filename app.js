@@ -425,8 +425,10 @@ function bindAccount(owner,remote,revision,protocol){
   const nextStore=KomunalkaData.create(localStorage,owner);
   const state=nextStore.initialize(remote,revision);
   activeStore=nextStore;
-  for(const id of ['enablePushBtn','disablePushBtn','testPushBtn','telegramConnect','telegramDisconnect','testTelegramBtn'])if($(id))$(id).disabled=false;
-  for(const id of ['pushTestStatus','telegramTestStatus'])if($(id)){$(id).textContent='';$(id).classList.add('hidden');}
+  for(const id of ['enablePushBtn','disablePushBtn','testPushBtn','testPushRouteBtn','telegramConnect','telegramDisconnect','testTelegramBtn','testTelegramRouteBtn'])if($(id))$(id).disabled=false;
+  for(const id of ['pushTestStatus','telegramTestStatus','pushRouteTestStatus','telegramRouteTestStatus'])if($(id)){$(id).textContent='';$(id).classList.add('hidden');}
+  if($('reminderTestOptions')){$('reminderTestOptions').open=false;$('reminderTestOptions').hidden=true;$('reminderTestMonth').value='';}
+  pushConnectionState='unknown';telegramConnectionState='unknown';
   if($('telegramOpenLink')){$('telegramOpenLink').removeAttribute('href');$('telegramOpenLink').classList.add('hidden');}
   syncProtocol=protocol||0;
   const boundStore=activeStore;
@@ -2013,6 +2015,7 @@ function renderReminderOverview(){
   }
   const channels=[pushConnectionState==='enabled'?'PWA':'',telegramConnectionState==='connected'?'Telegram':''].filter(Boolean);
   $('reminderChannelsText').textContent=channels.length?`Надійде через ${channels.join(' і ')} · ${time}, час Києва`:`Підключіть Push або Telegram · вибрано ${time}`;
+  renderReminderTestOptions();
 }
 function currentReminderItems(){return KomunalkaReminders.due({id:currentAddressId,prefs},activeSettings);}
 function checkReminders(){checkRemindersExtended();renderReminderOverview();}
@@ -2284,19 +2287,66 @@ async function initPush(){
 }
 $('enablePushBtn')?.addEventListener('click',async()=>{const client=pushClient,current=notificationContext(),owner=sessionLogin;if(client&&await client.enable()&&current()&&client===pushClient)localStorage.setItem('k_push_owner',owner);});
 $('disablePushBtn')?.addEventListener('click',async()=>{const client=pushClient,current=notificationContext();if(client&&await client.disable()&&current()&&client===pushClient)localStorage.removeItem('k_push_owner');});
-$('testPushBtn')?.addEventListener('click',async()=>{
-  const button=$('testPushBtn'),status=$('pushTestStatus'),current=notificationContext();button.disabled=true;status.classList.remove('hidden');status.textContent='Надсилаємо тест…';
+function renderReminderTestOptions(){
+  const panel=$('reminderTestOptions'), select=$('reminderTestService');
+  if(!panel||!select)return;
+  const services=KomunalkaReminders.schedule(currentAddressSnapshot(),activeSettings)
+    .filter(item=>item.active&&item.enabled&&['water','electro','gas'].includes(item.id));
+  const push=pushConnectionState==='enabled',telegram=telegramConnectionState==='connected';
+  panel.hidden=!services.length||(!push&&!telegram)||isGuest;
+  $('testPushRouteBtn').classList.toggle('hidden',!push);
+  $('testTelegramRouteBtn').classList.toggle('hidden',!telegram);
+  if(select.options.length!==services.length||services.some(({id,label},index)=>select.options[index].value!==id||select.options[index].text!==label)){
+    const previous=select.value;
+    select.replaceChildren(...services.map(({id,label})=>new Option(label,id)));
+    if(services.some(item=>item.id===previous))select.value=previous;
+  }
+  const month=$('reminderTestMonth');
+  if(!month.value)month.value=getMonthKey();
+}
+
+async function sendNotificationTest(channel,withRoute){
+  const push=channel==='push', status=$(channel+(withRoute?'Route':'')+'TestStatus');
+  const buttons=(push?['testPushBtn','testPushRouteBtn']:['testTelegramBtn','testTelegramRouteBtn']).map($);
+  if(buttons.some(button=>button.disabled))return;
+  const current=notificationContext();
+  const target=withRoute?{addressId:String(currentAddressId||'default'),id:$('reminderTestService').value,cycle:$('reminderTestMonth').value}:undefined;
+  status.classList.remove('hidden');
+  if(target&&(!target.id||!/^\d{4}-(0[1-9]|1[0-2])$/.test(target.cycle))){
+    status.textContent='Оберіть послугу й місяць для переходу.';
+    return;
+  }
+  buttons.forEach(button=>button.disabled=true);
+  status.textContent='Надсилаємо тест…';
   try{
-    const reg=await pushRegistration(),subscription=await reg.pushManager.getSubscription();if(!subscription)throw new Error('PUSH_NOT_CONNECTED');
+    let endpoint;
+    if(push){
+      const reg=await pushRegistration(),subscription=await reg.pushManager.getSubscription();
+      if(!subscription)throw new Error('PUSH_NOT_CONNECTED');
+      endpoint=subscription.endpoint;
+    }
     if(!current())return;
-    const response=await secureFetch('POST',{}, {action:'push_test',endpoint:subscription.endpoint}),result=await response.json();
+    const response=await secureFetch('POST',{}, {action:push?'push_test':'telegram_test',endpoint,target}),result=await response.json();
     if(!current())return;
-    if(!response.ok||!result.success)throw new Error(result.error||'PUSH_TEST_FAILED');
-    pushDeliveryInfo={...pushDeliveryInfo,lastTestAt:result.sentAt};
-    status.textContent='Push-сервіс прийняв тест. Перевірте сповіщення на цьому пристрої.';
-  }catch(error){if(current())status.textContent=error.message==='TEST_RATE_LIMITED'?'Повторний тест доступний через хвилину.':error.message==='PUSH_NOT_CONNECTED'?'Підключення пристрою застаріло. Увімкніть сповіщення знову.':'Не вдалося надіслати тест. Перевірте мережу й повторіть.';}
-  finally{if(current())button.disabled=false;}
-});
+    if(!response.ok||!result.success)throw new Error(result.error);
+    if(push)pushDeliveryInfo={...pushDeliveryInfo,lastTestAt:result.sentAt};
+    const accepted=push?'Push-сервіс прийняв тест.':'Telegram прийняв тест.';
+    status.textContent=accepted+(withRoute?(push?' Натисніть сповіщення на цьому пристрої.':' Відкрийте посилання у своєму чаті.'):(push?' Перевірте сповіщення на цьому пристрої.':' Перевірте свій чат.'));
+  }catch(error){
+    if(!current())return;
+    const messages={
+      TEST_RATE_LIMITED:'Повторний тест для цього каналу доступний через хвилину.',
+      PUSH_NOT_CONNECTED:'Підключення пристрою застаріло. Увімкніть сповіщення знову.',
+      TELEGRAM_NOT_CONNECTED:'Чат більше не підключений. Підключіть Telegram знову.',
+      INVALID_TEST_TARGET:'Послуга або адреса ще недоступна на сервері. Перевірте синхронізацію й повторіть.'
+    };
+    status.textContent=messages[error.message]||'Не вдалося надіслати тест. Перевірте мережу й повторіть.';
+  }finally{if(current())buttons.forEach(button=>button.disabled=false);}
+}
+$('testPushBtn')?.addEventListener('click',()=>sendNotificationTest('push',false));
+$('testPushRouteBtn')?.addEventListener('click',()=>sendNotificationTest('push',true));
+$('testTelegramBtn')?.addEventListener('click',()=>sendNotificationTest('telegram',false));
+$('testTelegramRouteBtn')?.addEventListener('click',()=>sendNotificationTest('telegram',true));
 async function detachPush(){
   if(!('serviceWorker'in navigator))return true;
   try{const reg=await navigator.serviceWorker.getRegistration(),sub=await reg?.pushManager?.getSubscription();if(sub){try{await secureFetch('POST',{}, {action:'push_unsubscribe',endpoint:sub.endpoint});}catch{}if(!await sub.unsubscribe())return false;}localStorage.removeItem('k_push_owner');return true;}catch{return false;}
@@ -2318,12 +2368,6 @@ async function refreshTelegramState(){
     $('testTelegramBtn').classList.toggle('hidden',!result.connected);$('telegramChannelDot')?.classList.toggle('is-connected',result.connected);$('telegramChannelDot')?.classList.remove('is-error');renderReminderOverview();
   }catch{if(check!==telegramCheck||!current())return;telegramConnectionState='unknown';status.textContent='Стан Telegram не вдалося перевірити. Перевірте мережу й відкрийте розділ ще раз.';$('testTelegramBtn').classList.add('hidden');$('telegramChannelDot')?.classList.remove('is-connected');$('telegramChannelDot')?.classList.add('is-error');renderReminderOverview();}
 }
-$('testTelegramBtn')?.addEventListener('click',async()=>{
-  const button=$('testTelegramBtn'),status=$('telegramTestStatus'),current=notificationContext();button.disabled=true;status.classList.remove('hidden');status.textContent='Надсилаємо тест у чат…';
-  try{const response=await secureFetch('POST',{}, {action:'telegram_test'}),result=await response.json();if(!current())return;if(!response.ok||!result.success)throw new Error(result.error||'TELEGRAM_TEST_FAILED');status.textContent='Telegram прийняв тест. Перевірте свій чат.';}
-  catch(error){if(current())status.textContent=error.message==='TEST_RATE_LIMITED'?'Повторний тест доступний через хвилину.':error.message==='TELEGRAM_NOT_CONNECTED'?'Чат більше не підключений. Підключіть Telegram знову.':'Не вдалося надіслати тест. Перевірте мережу й повторіть.';}
-  finally{if(current())button.disabled=false;}
-});
 $('telegramConnect')?.addEventListener('click',async()=>{
   const button=$('telegramConnect'),status=$('telegramStatus'),current=notificationContext();button.disabled=true;status.textContent='Створюємо приватне посилання…';
   try{
