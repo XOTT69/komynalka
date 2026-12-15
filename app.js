@@ -9,7 +9,7 @@ const APP_BUILD=document.querySelector('meta[name="app-build"]')?.content||'loca
 const APP_PUBLIC_URL = 'https://mykomunalka.pp.ua/';
 const optionalModules=new Map();
 function loadOptionalModule(name){
-  const modules={onboarding:'onboarding-ui.js',ai:'ai-chat.js',analytics:'analytics-workspace.js',image:'year-report-image.js',summary:'monthly-summary.js',providerMail:'provider-mail-ui.js',recovery:'recovery.js'};
+  const modules={family:'family-ui.js',onboarding:'onboarding-ui.js',ai:'ai-chat.js',analytics:'analytics-workspace.js',image:'year-report-image.js',summary:'monthly-summary.js',providerMail:'provider-mail-ui.js',recovery:'recovery.js'};
   if(!modules[name])return Promise.reject(new Error('UNKNOWN_MODULE'));
   if(!optionalModules.has(name))optionalModules.set(name,new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=modules[name];script.onload=()=>resolve();script.onerror=()=>{script.remove();optionalModules.delete(name);reject(new Error('MODULE_LOAD_FAILED'));};document.head.append(script);}));
   return optionalModules.get(name);
@@ -78,6 +78,16 @@ function addressTwoZone(address){
 const activeCustomServices=()=>KomunalkaServices.active(customServices);
 let currentCalc = { waterCost: 0, hotWaterCost: 0, electroCost: 0, gasCost: 0, customCost: 0, total: 0 };
 const urlParamsObj  = new URLSearchParams(window.location.search);
+function captureFamilyInvite(){
+  const code=location.hash.match(/^#family=([a-f0-9]{64}\.[a-f0-9]{64})$/)?.[1];
+  if(code){
+    try{sessionStorage.setItem('familyInvite',code);}catch{return code;}
+    history.replaceState(null,'',location.pathname+location.search);
+    return code;
+  }
+  try{return sessionStorage.getItem('familyInvite');}catch{return null;}
+}
+let familyInvite=captureFamilyInvite();
 const urlShareToken = urlParamsObj.get('share');
 
 // =================== DEVICE FINGERPRINT ===================
@@ -1018,6 +1028,7 @@ function switchTab(tabId) {
   if(!saveDraft())return;
   const targetTab=$(tabId);if(!targetTab)return;
   tabIds.forEach(id=>{const tab=$(id);if(tab){tab.classList.toggle('tab-hidden',id!==tabId);tab.classList.toggle('tab-active',id===tabId);tab.classList.remove('tab-exit');}});
+  if(tabId!=='tabSettings')window.KomunalkaFamily?.close();
   if(tabId!=='tabCalc')$('editingBanner')?.remove();
   if(tabId==='tabDashboard')renderDashboard();
   if(tabId==='tabCalc'){fillPreviousReadings();calculatePreview();updateSmartBadges();}
@@ -1030,6 +1041,8 @@ function switchTab(tabId) {
 
 function launchTabFromLocation(){
   if(isGuest||!activeStore)return;
+  if(location.hash.startsWith('#family='))familyInvite=captureFamilyInvite();
+  if(familyInvite){switchTab('tabSettings');openSettingsPanel('family');return;}
   const launchUrl=new URL(window.location.href),requestedAddress=launchUrl.searchParams.get('address');
   const reminder=launchUrl.searchParams.get('reminder'),period=launchUrl.searchParams.get('month');
   const direct=requestedAddress!==null&&launchUrl.hash==='#calc'&&reminder&&/^\d{4}-(0[1-9]|1[0-2])$/.test(period||'');
@@ -3234,6 +3247,14 @@ function openSettingsPanel(name){
   $('tabSettings')?.querySelector('.page-heading')?.classList.toggle('hidden',Boolean(panel));
   $('saveSettingsBtn')?.classList.toggle('hidden',!panel||!['home','reminders','account'].includes(name));
   $('swipeContainer')?.scrollTo({top:0});
+  window.KomunalkaFamily?.close();
+  if(name==='family'&&!isGuest){
+    $('familyContent').textContent='Завантажуємо доступи…';
+    const owner=sessionLogin;
+    loadOptionalModule('family').then(()=>{
+      if(owner===sessionLogin&&!panel.classList.contains('hidden'))window.KomunalkaFamily.open();
+    }).catch(()=>{$('familyContent').textContent='Перевірте з’єднання й відкрийте розділ ще раз.';});
+  }
   if(name==='providers')renderProviders();
   if(name==='reminders'){renderReminderOverview();void initPush();void refreshTelegramState();}
   if(name==='account'){void refreshAdminEntry();void loadShares();void window.KomunalkaAccountTools?.loadSessions();}

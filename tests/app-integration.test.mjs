@@ -756,3 +756,27 @@ test('failed device write rolls back a renamed or new address without closing th
     p.w.saveToLocal=save;
   }finally{p.close();}
 });
+
+test('family link survives login, requires acceptance and opens a separate shared view',async()=>{
+ const {env}=environment({anna:legacyAccount(hash),ivan:legacyAccount(hash)});
+ const res=await worker.fetch(new Request('https://fixture.invalid',{method:'POST',headers:{Authorization:'Bearer login:'+btoa('anna')+':'+hash},body:JSON.stringify({action:'family',op:'invite',addressId:'home',role:'tenant'})}),env);
+ const {code}=await res.json();
+ const extra=await readFile(new URL('../family-ui.js',import.meta.url),'utf8');
+ const p=await page(env,{},false,'/index.html#family='+code,null,null,';'+extra+'\noptionalModules.set("family",Promise.resolve());');
+ try{
+   const w=p.w,root=w.document.getElementById('familyContent');
+   assert.equal(w.location.hash,'');
+   await w.performLogin('ivan',password,false);await delay(80);
+   assert.equal(root.querySelector('input')?.value,code);
+   assert.equal(root.querySelector('details').open,true);
+   assert.equal(root.textContent.includes('Доступні мені'),false);
+   root.querySelectorAll('input')[1].value='Іван';
+   await root.querySelector('details button').onclick();
+   assert.equal(w.sessionStorage.getItem('familyInvite'),null);
+   await [...root.querySelectorAll('button')].find(b=>b.textContent.includes('Мій дім')).onclick();
+   assert.match(root.textContent,/Орендар/);
+   assert.match(root.textContent,/101,90/);
+   assert.doesNotMatch(root.textContent,/Позначити оплаченим|Оригінальна нотатка/);
+   assert.deepEqual(p.errors,[]);
+ }finally{p.close();}
+});
