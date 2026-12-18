@@ -103,6 +103,16 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    assert.ok(await page.locator('#swipeContainer').evaluate(element=>element.scrollWidth<=element.clientWidth+2));
    await fs.mkdir('test-results',{recursive:true});await page.screenshot({path:`test-results/critical-${engine}-${width}.png`});
    await page.locator('#btnTabSettings').click();
+   await page.locator('#energyOpen').click();
+   const energy=page.locator('#energyDialog');
+   await energy.locator('#energyAdd').click();
+   await energy.locator('[name=name]').fill('Світло');
+   await energy.locator('[name=watts]').fill('26');
+   await energy.locator('[name=hours]').fill('4,5');
+   await energy.locator('#energySave').click();
+   await energy.locator('#energyStatus').filter({hasText:'збережено'}).waitFor();
+   assert.ok(await energy.evaluate(d=>d.scrollWidth<=d.clientWidth+2));
+   await energy.locator('#energyClose').click();
    await page.locator('#rentOpen').click();
    await page.locator('#rentDialog').waitFor({state:'visible'});
    await page.locator('#rentFee').fill('12500');

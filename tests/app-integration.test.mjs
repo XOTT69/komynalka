@@ -952,3 +952,28 @@ test('rent invoices use a separate snapshot, survive reload and never mark utili
    assert.deepEqual(p.errors,[]);
  }finally{p.close();}
 });
+
+test('energy plans persist per address without changing bills',async()=>{
+ const legacy=legacyAccount(hash);
+ legacy.addresses.push({...structuredClone(legacy.addresses[0]),id:'office',name:'Офіс'});
+ const {env}=environment({anna:legacy});
+ const extra=await readFile(new URL('../energy.js',import.meta.url),'utf8');
+ const p=await page(env,{},false,'',null,null,extra);
+ try{
+   await p.w.performLogin('anna',password,false);
+   p.w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+   p.w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+   const before=JSON.stringify(p.w.currentAddressSnapshot());
+   const el=id=>p.w.document.getElementById('energy'+id);
+   const field=k=>el('Dialog').querySelector('[name="'+k+'"]');
+   const open=p.w.KomunalkaEnergy.open;
+   open();el('Add').click();field('name').value='Світло';field('watts').value='26';
+   field('hours').value='4,5';el('Save').click();assert.match(el('Status').textContent,/збережено/);
+   await p.w.syncToCloud();
+   assert.equal(JSON.stringify(p.w.currentAddressSnapshot()),before);
+   assert.equal(JSON.parse(p.storage()['komynalka_account_v1:anna']).local.accountSettings.energy['address:home'].devices[0].hours,4.5);
+   el('Close').click();p.w.selectAddress('office');open();assert.equal(field('name'),null);
+   el('Close').click();p.w.selectAddress('home');open();assert.equal(field('name').value,'Світло');
+   assert.deepEqual(p.errors,[]);
+ }finally{p.close();}
+});

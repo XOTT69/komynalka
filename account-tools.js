@@ -63,9 +63,12 @@
   window.KomunalkaAccountTools=Object.freeze({loadSessions});
 })();
 
-$('rentOpen')?.addEventListener('click',async()=>{
-  try{
-    if(!window.KomunalkaRent)await import('./rent.js');
-    window.KomunalkaRent.open();
-  }catch{showToast('Не вдалося відкрити облік оренди.','⚠️');}
-});
+for(const name of ['Rent','Energy']){
+  const id=name.toLowerCase();
+  $(id+'Open')?.addEventListener('click',async()=>{
+    try{
+      if(!window['Komunalka'+name])await import('./'+id+'.js');
+      window['Komunalka'+name].open();
+    }catch{showToast('Не вдалося відкрити розділ.','⚠️');}
+  });
+}

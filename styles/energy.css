@@ -1,0 +1,19 @@
+#energyDialog{width:min(95vw,590px);max-height:91dvh;overflow:auto;overscroll-behavior:contain;margin:auto;padding:0 16px 22px;border:0;border-radius:24px;background:var(--ui-surface);color:var(--ui-text);font-size:14px;overflow-wrap:anywhere}
+#energyDialog::backdrop{background:rgba(9,21,38,.55)}
+#energyDialog header,#energyDialog .line{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#energyDialog header{position:sticky;top:0;z-index:1;padding:10px 0;background:var(--ui-surface)}
+#energyDialog h2{font-size:21px;font-weight:750}
+#energyDialog h3{font-size:18px;font-weight:700;margin-top:22px}
+#energyDialog p{margin:6px 0 12px;line-height:1.45}
+#energyDialog section{border:1px solid var(--ui-line);padding:12px;border-radius:17px;margin-bottom:10px}
+#energyDialog .summary{background:var(--brand-light);border:0;padding:16px}
+#energyDialog strong{font-size:20px;line-height:1.3;font-weight:750}
+#energyDialog .pair,#energyDialog .trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+#energyDialog .trio{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
+#energyDialog label{display:block;font-size:13px}
+#energyDialog input:not([type=checkbox]){display:block;width:100%;min-width:0;min-height:44px;padding:8px;margin-top:4px;border:1px solid var(--ui-line);border-radius:11px;background:var(--ui-surface);color:inherit;font-size:16px}
+#energyDialog .tick{display:flex;gap:8px;align-items:center;min-height:44px}
+#energyDialog .tick input{width:19px;height:19px;accent-color:var(--brand)}
+#energyDialog button{min-height:44px;min-width:44px;border-radius:12px;padding:8px 10px;font-weight:650;color:var(--brand);background:var(--brand-light);cursor:pointer}
+#energyDialog #energySave{width:100%;background:var(--brand);color:white}
+#energyDialog [hidden]{display:none}
