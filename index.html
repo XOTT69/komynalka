@@ -206,11 +206,27 @@
   <dialog id="inboxDialog" aria-labelledby="inboxTitle">
     <div class="inboxHead"><h2 id="inboxTitle">Сповіщення</h2><button type="button" aria-label="Закрити" id="inboxClose">×</button></div>
     <p id="inboxHome"></p>
+    <div class="inboxModes" role="group" aria-label="Розділ сповіщень">
+      <button type="button" id="inboxMessages" aria-pressed="true" aria-controls="inboxFeed">Події</button>
+      <button type="button" id="inboxCalendar" aria-pressed="false" aria-controls="inboxSchedule">Календар</button>
+    </div>
+    <section id="inboxFeed">
     <div class="inboxHead"><button id="inboxFilter" type="button" aria-pressed="false">Лише нові</button><button id="inboxRead" type="button">Прочитати всі</button></div>
     <div id="inboxList"></div>
     <p id="inboxStatus" role="status"></p>
+    </section>
+    <section id="inboxSchedule" hidden>
+      <div class="inboxHead">
+        <button type="button" id="inboxPrev" aria-label="Попередній місяць">‹</button>
+        <h3 id="inboxMonth" aria-live="polite"></h3>
+        <button type="button" id="inboxNext" aria-label="Наступний місяць">›</button>
+      </div>
+      <p id="inboxNote"></p>
+      <ol id="inboxAgenda" aria-labelledby="inboxMonth"></ol>
+      <button type="button" id="inboxSettings">Розклад і канали сповіщень</button>
+    </section>
     <label>День оплати наступного місяця <select id="inboxDay"><option value="0">Не задано</option></select></label>
-    <small>День оплати й прочитані сповіщення зберігаються на цьому пристрої для вибраної адреси.</small>
+    <small>День оплати й прочитані події зберігаються на цьому пристрої для вибраної адреси. Дата оплати діє лише в застосунку.</small>
   </dialog>
   <section id="monthlyMailActions" class="provider-month-actions" aria-label="Листи постачальникам" hidden></section>
   <div class="overview-workspace">

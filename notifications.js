@@ -41,7 +41,41 @@
     }
     return items;
   }
-  global.KomunalkaInbox={collect};
+  const monthLabel=month=>new Date(month+'-01T12:00Z').toLocaleDateString('uk-UA',{month:'long',year:'numeric',timeZone:'UTC'});
+  function agenda({address,settings,day,now,paid,balance},offset=0){
+    const R=global.KomunalkaReminders,d=R.calendar(now);
+    const today=R.monthKey(d.year,d.month)+'-'+String(d.day).padStart(2,'0');
+    const first=new Date(Date.UTC(d.year,d.month-1+offset,1,12));
+    const last=new Date(Date.UTC(d.year,d.month+offset,0,12));
+    const month=first.toISOString().slice(0,7),entries=[],cycles=new Set();
+    // A window crossing midnight on the first can touch two consecutive cycles.
+    for(const anchor of [first,last]){
+      for(const r of global.KomunalkaMonth.reminders(address,settings,anchor)){
+        const key=JSON.stringify([r.id,r.cycle]);
+        if(cycles.has(key))continue;
+        cycles.add(key);
+        const start=r.start.slice(0,10),end=r.end.slice(0,10);
+        const tone=r.done?'done':today>end?'past':today<start?'future':'active';
+        const status=r.done?'Передано':today>end?'Термін минув':today<start?'Заплановано':today===end?'Останній день':'Час передати';
+        entries.push({start,end,title:r.label,detail:start===end?date(start):date(start)+' – '+date(end),status,tone});
+      }
+    }
+    for(const row of address.records){
+      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(row.month))continue;
+      const end=deadline(row.month,day||1);
+      if(!end.startsWith(month))continue;
+      const left=balance(row),done=left<0.005,partial=paid(row)>0&&!done;
+      const tone=done?'done':!day?'future':end<today?'past':end===today?'active':'future';
+      const status=done?'Сплачено':tone==='past'?'Прострочено':tone==='active'?'Оплата сьогодні':partial?'Частково сплачено':'До сплати';
+      const amount=done?money(paid(row)):(partial?'Залишок ':'До сплати ')+money(left);
+      entries.push({start:day?end:month+'-99',title:'Рахунок за '+monthLabel(row.month),detail:(day?'До '+date(end):'Дату не задано')+' · '+amount,status,tone});
+    }
+    const until=R.snoozeUntil(settings,address.id);
+    const note=!address.prefs?.remindersEnabled?'Нагадування про показники вимкнено.':
+      until>today?'Нагадування про показники відкладено до '+date(until)+'.':'Строки передачі показників і оплати за київським часом.';
+    return {month,note,entries:entries.sort((a,b)=>a.start.localeCompare(b.start))};
+  }
+  global.KomunalkaInbox={collect,agenda};
   if(!global.document)return;
   const get=id=>document.getElementById('inbox'+id);
   const bell=get('Bell'),dialog=get('Dialog'),day=get('Day');
@@ -53,16 +87,40 @@
     try{localStorage.setItem(key,JSON.stringify({day:Number(day.value),read:[...seen].slice(-500)}));}
     catch{showToast('Не вдалося зберегти налаштування на пристрої','⚠️');}
   }
+  let calendarOpen=false,offset=0;
+  function drawCalendar(data){
+    const {month,entries,note}=agenda(data,offset);
+    get('Month').textContent=monthLabel(month);
+    get('Note').textContent=note;
+    const list=get('Agenda');
+    list.replaceChildren();
+    for(const {title,detail,status,tone} of entries){
+      const row=document.createElement('li');
+      row.dataset.tone=tone;
+      for(const [tag,value] of [['strong',title],['span',status],['small',detail]]){
+        const part=document.createElement(tag);
+        part.textContent=value;row.append(part);
+      }
+      list.append(row);
+    }
+    if(!entries.length)get('Note').textContent+=' На цей місяць подій немає.';
+  }
   function draw(){
     if(!key||scope()!==key)return;
     const address=currentAddressSnapshot();
-    items=collect({address,settings:activeSettings,events,day:Number(day.value),now:new Date(),paid:getPaidAmount,balance:getOutstandingAmount});
+    const data={address,settings:activeSettings,events,day:Number(day.value),now:new Date(),paid:getPaidAmount,balance:getOutstandingAmount};
+    items=collect(data);
     const count=items.filter(item=>!seen.has(item.id)).length;
     bell.lastElementChild.textContent=count>99?'99+':count;
     bell.lastElementChild.hidden=!count;
     bell.setAttribute('aria-label','Сповіщення · нових '+count);
     if(!dialog.open)return;
     get('Home').textContent=address.name+' · нових '+count;
+    get('Calendar').setAttribute('aria-pressed',String(calendarOpen));
+    get('Messages').setAttribute('aria-pressed',String(!calendarOpen));
+    get('Feed').hidden=calendarOpen;
+    get('Schedule').hidden=!calendarOpen;
+    if(calendarOpen)drawCalendar(data);
     get('Read').disabled=!count;
     get('Filter').setAttribute('aria-pressed',String(onlyNew));
     const list=get('List');
@@ -108,6 +166,7 @@
   function refresh(force=false){
     const next=scope();
     if(next!==key){
+      calendarOpen=false;offset=0;get('Agenda').replaceChildren();get('Note').textContent='';
       dialog.close();key=next;version++;events=[];onlyNew=false;pending=false;last=0;
       seen=new Set();day.value='0';get('List').replaceChildren();get('Home').textContent='';
       try{
@@ -121,7 +180,15 @@
     draw();
     if(!pending&&(force||Date.now()-last>300000))sync();
   }
-  bell.onclick=()=>{refresh(true);if(key){dialog.showModal();draw();dialog.scrollTop=0;}};
+  get('Calendar').onclick=()=>{calendarOpen=true;draw();};
+  get('Messages').onclick=()=>{calendarOpen=false;draw();};
+  get('Prev').onclick=()=>{offset--;draw();};
+  get('Next').onclick=()=>{offset++;draw();};
+  get('Settings').onclick=()=>{
+    if(!key||scope()!==key)return;
+    dialog.close();switchTab('tabSettings');openSettingsPanel('reminders');
+  };
+  bell.onclick=()=>{offset=0;calendarOpen=false;refresh(true);if(key){dialog.showModal();draw();dialog.scrollTop=0;}};
   get('Close').onclick=()=>dialog.close();
   get('Filter').onclick=()=>{onlyNew=!onlyNew;draw();};
   get('Read').onclick=()=>{items.forEach(i=>seen.add(i.id));save();draw();};
