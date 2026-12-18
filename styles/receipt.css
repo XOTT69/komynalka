@@ -1,0 +1,18 @@
+.capture-actions,.rc-fields { display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;align-items:center; }
+#receiptScanDialog { margin:auto; width:min(94vw,500px); max-height:90dvh; padding:20px; border:0; border-radius:24px; overflow:auto; overscroll-behavior:contain; background:var(--ui-surface); color:var(--ui-text); font-size:14px; }
+#receiptScanDialog::backdrop { background:rgba(8,20,40,.58); }
+#receiptScanDialog .rc-head,#receiptScanDialog .rc-check {display:flex;gap:10px;align-items:center;justify-content:space-between;}
+#receiptScanDialog .rc-check { justify-content:flex-start;min-height:44px; }
+#rcCheck { width:20px;height:20px; }
+#rcTitle {font-weight:750;font-size:1.15rem;}
+#rcClose {width:44px;height:44px;font-size:24px;}
+#receiptScanDialog label {display:block;min-width:0;font-weight:600;margin:8px 0;}
+#receiptScanDialog p {margin:9px 0;font-size:.84rem;overflow-wrap:anywhere;}
+#receiptScanDialog .rc-fields {grid-template-columns:repeat(auto-fit,minmax(140px,1fr));}
+#receiptScanDialog input:not([type=checkbox]),#rcText {display:block;margin-top:5px;min-width:0;width:100%;min-height:44px;border:1px solid var(--ui-line);border-radius:12px;padding:9px;background:transparent;color:inherit;font-size:16px;}
+#receiptScanDialog .rc-photo {position:relative;overflow:hidden;text-align:center;padding:12px;background:#146550;color:white;border-radius:12px;}
+#receiptScanDialog .rc-photo:focus-within {outline:3px solid #438bf1;}
+#receiptScanDialog #rcFile {position:absolute;inset:0;height:100%;opacity:0;cursor:pointer;margin:0;}
+#receiptScanDialog .bill-action {width:100%;}
+#receiptScanDialog button:disabled {opacity:.55;}
+#rcStatus {font-weight:650;}

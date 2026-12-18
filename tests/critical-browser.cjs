@@ -33,6 +33,33 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    await page.locator('#onboardingNext').click();
    await page.locator('#onboardingDialog').waitFor({state:'hidden'});
    assert.equal(await page.locator('#wPrev').inputValue(),'267');
+   const note=page.locator('#recordNote'),oldNote=await note.inputValue();
+   const period=await page.locator('#monthInput').inputValue(),payment=await page.locator('#paymentStatusInput').inputValue();
+   await page.locator('#scanReceipt').click();
+   if(width===390){
+     const imageData=await page.evaluate(()=>{
+       const canvas=document.createElement('canvas');canvas.width=1250;canvas.height=370;
+       const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,1250,370);
+       ctx.fillStyle='#111';ctx.font='48px sans-serif';
+       ['Постачальник: Водоканал','Період: 12.2026','До сплати: 1234,56 грн'].forEach((line,i)=>ctx.fillText(line,55,85+i*100));
+       return canvas.toDataURL().split(',')[1];
+     });
+     await page.locator('#rcFile').setInputFiles({name:'bill.png',mimeType:'image/png',buffer:Buffer.from(imageData,'base64')});
+     await page.waitForFunction(()=>document.querySelector('#rcText').value||document.querySelector('#rcStatus').textContent.includes('Не вдалося'),null,{timeout:95000});
+     const extracted=await page.locator('#rcText').inputValue();
+     assert.equal(await page.locator('#rcAmount').inputValue(),'1234,56',extracted);
+     assert.equal(await page.locator('#rcPeriod').inputValue(),'2026-12',extracted);
+     assert.match(await page.locator('#rcProvider').inputValue(),/Водоканал/i,extracted);
+     assert.equal(await note.inputValue(),oldNote);
+   }
+   await page.locator('#rcText').fill('Постачальник: Водоканал\nПеріод: '+period+'\nДо сплати: 1234,56 грн');
+   await page.locator('#rcParse').click();
+   assert.equal(await page.locator('#rcAmount').inputValue(),'1234,56');
+   assert.ok(await page.locator('#rcApply').isDisabled());
+   await page.locator('#rcCheck').check();await page.locator('#rcApply').click();
+   assert.equal(await note.inputValue(),oldNote+(oldNote?'\n':'')+'Квитанція · Водоканал · '+period+' · 1234,56 ₴');
+   assert.equal(await page.locator('#paymentStatusInput').inputValue(),payment);
+   await note.fill(oldNote);
    // A synthetic PNG exercises the same file decoder and canvas as a photo.
    await page.locator('#scanMeter').click();
    await page.locator('#scanDialog').waitFor({state:'visible'});
