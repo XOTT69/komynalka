@@ -697,6 +697,11 @@ test('analytics uses calendar ranges, excludes ambiguous bills and preserves pay
       assert.equal(amount('trendDue'),75*n);
       assert.equal(el('trendServices').querySelector('progress').value,10000*n);
     }
+    for(const [metric,value] of [['paid','25'],['due','75'],['total','100']]){
+      d.querySelector('[data-metric="'+metric+'"]').click();
+      assert.ok(el('analyticsMonthTotal').textContent.includes(value+',00'));
+    }
+    assert.equal(el('serviceRing').querySelector('b').textContent,'100%');
     el('analyticsPlotButtons').firstElementChild.click();
     assert.equal(el('billSelectedPeriod').value,'range-5');
     el('btnTabDashboard').click();

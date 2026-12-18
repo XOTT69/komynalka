@@ -682,11 +682,11 @@
       </div>
     </div>
     <p id="trendPeriod" role="status"></p>
-    <dl id="trendStats">
-      <div><dt>Нараховано</dt><dd id="trendTotal"></dd></div>
-      <div><dt>Сплачено</dt><dd id="trendPaid"></dd></div>
-      <div><dt>Залишок</dt><dd id="trendDue"></dd></div>
-    </dl>
+    <div id="trendStats" role="group" aria-label="Показник на графіку">
+      <button type="button" data-metric="total" aria-pressed="true"><span>Нараховано</span><strong id="trendTotal"></strong></button>
+      <button type="button" data-metric="paid" aria-pressed="false"><span>Сплачено</span><strong id="trendPaid"></strong></button>
+      <button type="button" data-metric="due" aria-pressed="false"><span>Залишок</span><strong id="trendDue"></strong></button>
+    </div>
     <p id="trendCoverage"></p>
     <div class="analytics-chart-scroll">
       <div id="analyticsPlot">
@@ -700,7 +700,10 @@
     </div>
     <div id="trendBreakdown" hidden>
       <h4>За послугами</h4>
-      <ul id="trendServices"></ul>
+      <div class="service-mix">
+        <div id="serviceRing" aria-hidden="true"><div><b></b><span></span></div></div>
+        <ul id="trendServices"></ul>
+      </div>
     </div>
   </section>
   <section class="analytics-forecast" id="billComparisonCard" aria-labelledby="billComparisonTitle">
@@ -718,6 +721,7 @@
       <div><h3 id="forecastTitle">Прогноз витрат</h3><p id="forecastPeriod"></p></div>
     </div>
     <p id="forecastValue"></p>
+    <div id="forecastDelta" hidden></div>
     <p id="forecastConfidence"></p>
     <details class="forecast-guide">
       <summary>Як розраховано</summary>
