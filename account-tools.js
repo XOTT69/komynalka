@@ -62,3 +62,10 @@
   });
   window.KomunalkaAccountTools=Object.freeze({loadSessions});
 })();
+
+$('rentOpen')?.addEventListener('click',async()=>{
+  try{
+    if(!window.KomunalkaRent)await import('./rent.js');
+    window.KomunalkaRent.open();
+  }catch{showToast('Не вдалося відкрити облік оренди.','⚠️');}
+});

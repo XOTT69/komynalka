@@ -1,0 +1,25 @@
+#rentDialog {
+  width:min(95vw,570px);max-height:91dvh;overflow:auto;overscroll-behavior:contain;
+  margin:auto;padding:0 18px 24px;border:0;border-radius:24px;box-shadow:var(--ui-shadow);
+  color:var(--ui-text);background:var(--ui-surface);font-size:14px;overflow-wrap:anywhere;
+}
+#rentDialog::backdrop {background:rgba(9,21,38,.55);}
+#rentDialog [hidden] {display:none;}
+#rentDialog .rent-head {display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:1;padding:14px 0 8px;background:var(--ui-surface);border-bottom:1px solid var(--ui-line);}
+#rentDialog h2 {font-size:1.18rem;font-weight:760;}
+#rentDialog h3 {font-size:1rem;font-weight:720;margin-top:16px;}
+#rentDialog p {font-size:.82rem;line-height:1.45;margin:6px 0;}
+#rentDialog .rent-total {display:grid;gap:3px;padding:16px;margin-block:14px;border-radius:18px;background:#10594e;color:white;}
+#rentDialog .rent-total strong {font-size:1.65rem;font-weight:730;letter-spacing:-.025em;}
+#rentDialog .rent-total small {font-size:.82rem;line-height:1.5;}
+#rentDialog label {display:block;font-size:.86rem;font-weight:620;margin-top:12px;min-width:0;}
+#rentDialog input,#rentText {display:block;width:100%;min-width:0;min-height:44px;font-size:16px;padding:10px 11px;margin-top:5px;box-sizing:border-box;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-surface);color:inherit;}
+#rentDialog .rent-fields,#rentDialog .rent-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:10px;}
+#rentDialog button {font-weight:650;border-radius:12px;min-height:44px;padding:8px 10px;background:var(--brand-light);color:var(--brand);cursor:pointer;}
+#rentDialog #rentClose {font-size:24px;min-width:44px;}
+#rentDialog #rentSave,#rentDialog #rentCopy {background:#146456;color:white;}
+#rentDialog .rent-actions {margin-top:12px;}
+#rentStatus {font-weight:650;}
+#rentHistory button {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;width:100%;gap:5px;margin-top:6px;text-align:left;background:var(--ui-soft);color:inherit;}
+#rentHistory button[aria-pressed=true] {outline:1px solid var(--brand);}
+#rentHistory strong {font-variant-numeric:tabular-nums;}

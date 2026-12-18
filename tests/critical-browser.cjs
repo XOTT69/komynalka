@@ -103,6 +103,16 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    assert.ok(await page.locator('#swipeContainer').evaluate(element=>element.scrollWidth<=element.clientWidth+2));
    await fs.mkdir('test-results',{recursive:true});await page.screenshot({path:`test-results/critical-${engine}-${width}.png`});
    await page.locator('#btnTabSettings').click();
+   await page.locator('#rentOpen').click();
+   await page.locator('#rentDialog').waitFor({state:'visible'});
+   await page.locator('#rentFee').fill('12500');
+   await page.locator('#rentUtilities').fill('650,25');
+   await page.locator('#rentReceived').fill('13000');
+   await page.locator('#rentSave').click();
+   await page.locator('#rentPreview').waitFor({state:'visible'});
+   assert.match(await page.locator('#rentText').inputValue(),/До сплати · 150,25/);
+   assert.ok(await page.locator('#rentDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+   await page.locator('#rentClose').click();
    await page.locator('[data-settings-open="help"]').click();
    await page.locator('#aiFabBtn').click();
    await page.locator('#aiBrief').click();

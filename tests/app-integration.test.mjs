@@ -919,3 +919,36 @@ test('financial plan retains input on quota failure and never overwrites newer s
    assert.deepEqual(p.errors,[]);
  }finally{p.close();}
 });
+
+test('rent invoices use a separate snapshot, survive reload and never mark utilities paid',async()=>{
+ const legacy=legacyAccount(hash),address=legacy.addresses[0];
+ address.records=[{...address.records[0],month:'2026-01',total:700,paid:false,paymentStatus:'charged'}];
+ legacy.addresses.push({...structuredClone(address),id:'office',name:'Офіс'});
+ const {env}=environment({anna:legacy});
+ const extra=await readFile(new URL('../rent.js',import.meta.url),'utf8');
+ const p=await page(env,{},false,'',null,null,extra);
+ try{
+   await p.w.performLogin('anna',password,false);
+   const el=id=>p.w.document.getElementById('rent'+id);
+   const open=()=>{p.w.KomunalkaRent.open();el('Month').value='2026-01';el('Month').dispatchEvent(new p.w.Event('change'));};
+   p.w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+   p.w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+   const original=JSON.stringify(p.w.currentAddressSnapshot().records);
+   open();assert.equal(el('Utilities').value,'700,00');
+   el('Tenant').value='Олена';el('Fee').value='10000';el('Received').value='5000';el('Save').click();
+   assert.match(el('Text').value,/Олена/);assert.match(el('Text').value,/5\s?700,00/);
+   await p.w.syncToCloud();
+   assert.equal(JSON.stringify(p.w.currentAddressSnapshot().records),original);
+   const saved=JSON.parse(p.storage()['komynalka_account_v1:anna']).local.accountSettings;
+   assert.equal(saved.rentals['address:home']['2026-01'].received,500000);
+   p.w.confirm=()=>true;
+   el('Void').click();assert.equal(el('Preview').hidden,true);assert.match(el('Debt').textContent,/місяці · 0,00/);
+   el('Void').click();assert.equal(el('Preview').hidden,false);assert.match(el('Debt').textContent,/5\s?700,00/);
+   await p.w.syncToCloud();
+   el('Close').click();p.w.selectAddress('office');open();assert.equal(el('Tenant').value,'');assert.equal(el('History').children.length,0);
+   el('Close').click();p.w.selectAddress('home');p.w.currentAddressSnapshot().records[0].total=990;open();
+   assert.equal(el('Utilities').value,'700,00');assert.equal(el('Import').hidden,false);
+   el('Import').click();assert.equal(el('Utilities').value,'990,00');el('Reset').click();assert.equal(el('Utilities').value,'700,00');
+   assert.deepEqual(p.errors,[]);
+ }finally{p.close();}
+});
