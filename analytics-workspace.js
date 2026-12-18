@@ -261,7 +261,109 @@ window.addEventListener('resize',()=>{
   if(chartState&&$('tabAnalytics').classList.contains('tab-active'))renderAnalyticsChart(...chartState);
 });
 
+const planCard=document.createElement('section');
+planCard.className='analytics-forecast';
+planCard.id='financialPlan';
+planCard.hidden=true;
+planCard.setAttribute('aria-labelledby','planHeading');
+$('analyticsCard').firstElementChild.after(planCard);
+let planOwner='',planYear='',planDirty=false;
+function drawPlan(){
+  if(isGuest||typeof addressPlan!=='function'){
+    planCard.hidden=true;planCard.replaceChildren();planOwner='';planDirty=false;return;
+  }
+  const today=getMonthKey(),year=today.slice(0,4);
+  if(planOwner!==ownerKey()){planOwner=ownerKey();planYear=year;planDirty=false;}
+  if(planDirty)return;
+  const plan=addressPlan(),summary=KomunalkaBudget.summary(plan,planYear,records,today);
+  const outlook=KomunalkaBudget.outlook(plan,records,today);
+  const custom=plan.years[planYear]?.months||{};
+  const editable=canEditData();
+  const years=[...new Set([String(Number(year)-1),year,String(Number(year)+1),...Object.keys(plan.years).filter(y=>/^\d{4}$/.test(y))])].sort();
+  const input=(id,value,placeholder='0')=>`<input id="${id}" type="number" inputmode="decimal" step="0.01" min="0" max="999999999" value="${Number(value)||''}" placeholder="${Number(placeholder)||'0'}">`;
+  const percent=summary.goal?Math.max(0,Math.min(100,summary.saved/summary.goal*100)):0;
+  planCard.hidden=false;
+  planCard.innerHTML=`
+    <div class="plan-head"><h3 tabindex="-1" id="planHeading">Фінансовий план</h3>
+      <select id="planYear" aria-label="Рік плану">${years.map(y=>'<option'+(y===planYear?' selected':'')+'>'+y+'</option>').join('')}</select></div>
+    <p id="planHome"></p>
+    <div class="plan-stats">
+      <div>Заплановано · ${summary.covered}/12 міс.<strong>${summary.covered?money(summary.planned):'—'}</strong></div>
+      <div>Нараховано · ${summary.count} міс.<strong>${summary.count?money(summary.spent):'—'}</strong></div>
+    </div>
+    ${summary.count?`<p class="plan-delta" data-over="${summary.saved<0}">${summary.saved<0?'Понад ліміти':'У межах лімітів залишилося'} · ${money(Math.abs(summary.saved))}</p>`:''}
+    ${summary.goal?`<p>Річна ціль · ${money(summary.goal)} · ${Math.floor(percent)}%</p><progress aria-label="Виконання цілі економії" max="100" value="${percent}"></progress>
+    <p>${summary.saved>=summary.goal?'Ціль досягнуто':summary.count?'До цілі ще '+money(summary.goal-summary.saved):'Очікуємо перший рахунок із лімітом'}</p>`:''}
+    <p class="plan-note">Економія — різниця між лімітами й нарахуваннями за місяці з одним рахунком і бюджетом. Перевитрати зменшують результат.</p>
+    ${outlook&&outlook.month.startsWith(planYear)?`<p class="plan-forecast" data-over="${outlook.excess>0}">Прогноз · ${nameMonth(outlook.month)} · ${money(outlook.expected)}<br>${outlook.excess>0?'Можливе перевищення на '+money(outlook.excess):'Запас у бюджеті · '+money(-outlook.excess)}</p>`:''}
+    <form id="planForm">
+      <fieldset ${editable?'':'disabled'}>
+        <div class="plan-inputs">
+          <label>Базовий ліміт, ₴/міс.${input('planBase',plan.base)}</label>
+          <label>Ціль економії, ₴/рік${input('planGoal',summary.goal/100)}</label>
+        </div>
+        <p class="plan-note">Базовий ліміт діє для всіх років цієї адреси. Щоб задати інший ліміт на місяць, заповніть його поле нижче. Порожнє поле або 0 повертає базовий ліміт.</p>
+        <details id="planMonths"><summary>План за місяцями · ${planYear}</summary>
+          <div class="plan-row"><span>Місяць</span><span>Ліміт, ₴</span><span>Нараховано</span></div>
+          ${summary.months.map((m,i)=>`<div class="plan-row">
+          <label for="planM${i}">${new Date(m.month+'-01T12:00Z').toLocaleDateString('uk-UA',{month:'long',timeZone:'UTC'})}</label>
+          ${input('planM'+i,custom[m.month],plan.base)}
+          <span data-over="${m.delta!==null&&m.delta<0}">${m.duplicate?'Дублікати':m.actual===null?'—':money(m.actual)}</span></div>`).join('')}
+        </details>
+        ${editable?'<button type="submit" class="bill-action">Зберегти план</button><button type="button" id="cancelPlan" hidden>Скасувати зміни</button>':''}
+      </fieldset>
+      <p id="planStatus" role="status"></p>
+    </form>`;
+  $('planHome').textContent=currentAddressSnapshot().name;
+  $('planYear').onchange=e=>{planYear=e.target.value;drawPlan();};
+  const form=$('planForm');
+  if($('cancelPlan'))$('cancelPlan').onclick=()=>{planDirty=false;drawPlan();};
+  form.oninput=()=>{
+    $('cancelPlan').hidden=false;
+    planDirty=true;
+    $('planYear').disabled=true;
+    $('planStatus').textContent='Є незбережені зміни. Збережіть план перед зміною року.';
+    for(let i=0;i<12;i++)$('planM'+i).placeholder=$('planBase').value||'0';
+  };
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if(planOwner!==ownerKey()||!requireEdit()||!form.reportValidity())return;
+    if(!KomunalkaData.equal(plan,addressPlan())){
+      $('planStatus').textContent='План змінився під час редагування. Скасуйте зміни й перевірте оновлені ліміти.';
+      $('cancelPlan').hidden=false;
+      return;
+    }
+    const base=Number($('planBase').value),goal=Number($('planGoal').value),months={};
+    summary.months.forEach(({month},i)=>{
+      const value=Number($('planM'+i).value);
+      if(value>0)months[month]=value;
+    });
+    const next=KomunalkaBudget.write(activeSettings,currentAddressId,base,planYear,goal,months);
+    const total=KomunalkaBudget.summary(KomunalkaBudget.read(next,currentAddressId),planYear,records,getMonthKey()).planned;
+    if(Math.round(goal*100)>total){$('planStatus').textContent='Ціль перевищує річний бюджет. Зменште ціль або уточніть ліміти.';return;}
+    const previous=activeSettings;
+    activeSettings=next;
+    syncCurrentAddress();
+    if(!saveToLocal()){activeSettings=previous;$('planStatus').textContent='Не вдалося зберегти план. Спробуйте ще раз.';return;}
+    setSyncState('pending');void flushSync();
+    $('budgetInput').value=base||'';
+    planDirty=false;
+    drawPlan();
+    renderBudgetProgress(records.find(r=>r.month===getMonthKey()));
+    $('planStatus').textContent='План збережено на пристрої.';
+  };
+}
+function openPlan(){
+  if(!$('tabAnalytics').classList.contains('tab-active')||planCard.hidden)return;
+  if(!planDirty){
+    const outlook=KomunalkaBudget.outlook(addressPlan(),records,getMonthKey());
+    planYear=(outlook?.excess>0?outlook.month:getMonthKey()).slice(0,4);
+    drawPlan();
+  }
+  $('planHeading').focus({preventScroll:true});planCard.scrollIntoView?.({block:'start'});
+}
 function renderAnalytics(comparisonPair) {
+  drawPlan();
   const owner=ownerKey();
   if(owner!==viewOwner){reduction=10;viewOwner=owner;selectedId=baseId=chartId='';rangeMonths=6;}
   monthEntries=periodEntries();
@@ -432,5 +534,5 @@ function openComparison(current,previous){
     title.focus({preventScroll:true});
   });
 }
-window.KomunalkaAnalytics=Object.freeze({render:renderAnalytics,openComparison});
+window.KomunalkaAnalytics=Object.freeze({render:renderAnalytics,openComparison,openPlan});
 })();
