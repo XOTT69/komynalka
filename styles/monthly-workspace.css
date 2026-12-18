@@ -694,3 +694,22 @@
 #inboxList button { text-align:left; border-left:4px solid transparent; }
 #inboxList button[data-new=true] { border-color:#478df6; background:rgba(60,130,240,.13); }
 #inboxList small { margin-bottom:0; }
+
+#usageReview h3 { font-weight: 750; }
+#usagePeriod, #forecastAccuracy, #usageReview .usage-note, #usageReview .usage-goal {
+  font-size: .84rem; line-height: 1.5; margin: 6px 0 12px; color: var(--ui-text);
+}
+#usageRates:not([hidden]) {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; margin: 14px 0;
+}
+#usageRates button {
+  min-height: 44px; padding: 4px 0; font-size: .85rem; font-weight: 700;
+  background: var(--brand-light); color: var(--brand); border-radius: 12px;
+}
+#usageRates button[aria-pressed=true] { background: #155c53; color: #fff; }
+#usageReview [data-tone=high] { color: #a84112; }
+.dark #usageReview [data-tone=high] { color: #ffb781; }
+#usageReview .bill-total { display:flex; flex-wrap:wrap; justify-content:space-between; }
+#usageReview .bill-line { grid-template-columns: minmax(0,1fr) fit-content(35%); }
+#usageReview .bill-line h4 { font-size: .93rem; }
+#usageReview .bill-factors { line-height: 1.5; }

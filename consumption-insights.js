@@ -96,5 +96,60 @@
     const comparison=billComparison(previous[0],current[0]);
     return comparison?{comparison,current:current[0],previous:previous[0]}:null;
   }
-  global.KomunalkaInsights=Object.freeze({usage,compare,billComparison,comparisonForMonth});
+  // Compare physical consumption independently of changes in prices.
+  function serviceReview(records,current,percent=10){
+    if(!current||![5,10,15,20].includes(percent))return [];
+    const index=month=>Number(month.slice(0,4))*12+Number(month.slice(5));
+    const target=index(current.month);
+    const counts=new Map();
+    for(const r of records)counts.set(r.month,(counts.get(r.month)||0)+1);
+    if(counts.get(current.month)!==1)return [];
+    const prior=records.filter(r=>counts.get(r.month)===1&&r.month<current.month&&target-index(r.month)<=6)
+      .sort((a,b)=>b.month.localeCompare(a.month));
+    const lastYear=records.find(r=>counts.get(r.month)===1&&target-index(r.month)===12);
+    return billingServices.flatMap(([id,key])=>{
+      const value=recordedUsage(current,id);
+      if(value===null||value<0)return [];
+      const history=prior.map(r=>recordedUsage(r,id)).filter(v=>v!==null&&v>=0).slice(0,3).sort((a,b)=>a-b);
+      const typical=history.length===3?history[1]:history.length===2?(history[0]+history[1])/2:null;
+      const change=typical>0?Math.round((value/typical-1)*100):null;
+      const tone=change>=35?'high':change!==null&&change<=-25?'low':'normal';
+      const saving=estimateSaving(current,id,key,value,percent);
+      return [{id,label:definitions[id].label,unit:definitions[id].unit,value,typical,change,tone,saving,
+        count:history.length,year:lastYear?recordedUsage(lastYear,id):null}];
+    });
+  }
+  function estimateSaving(record,id,key,value,percent){
+    const tariffs=record.tariffSnapshot;
+    if(!tariffs||cents(record[key])===null||value===0)return null;
+    let charge;
+    if(id==='electro'){
+      const winter=Boolean(record.isWinter&&record.calculationMode?.winter!==false);
+      const day=global.KomunalkaMeters.usage(record.dPrev,record.dCur,record._meterEvents?.dPrev);
+      if(day===null||day>value+1e-6)return null;
+      const night=Math.max(0,value-day);
+      const keys=['electroBase',...(night?['nightCoef']:[]),...(winter?['winterLimit','electroWinter']:[])];
+      if(keys.some(k=>number(tariffs[k])===null||Number(tariffs[k])<0))return null;
+      const rates={...tariffs,nightCoef:night?Number(tariffs.nightCoef):1};
+      charge=factor=>global.KomunalkaModel.electricity(day*factor,night*factor,rates,winter);
+    }else{
+      const rate=number(tariffs[id]);
+      if(rate===null||rate<0)return null;
+      charge=factor=>value*factor*rate;
+    }
+    const before=cents(charge(1)),after=cents(charge(1-percent/100));
+    if(before===null||after===null||Math.abs(before-cents(record[key]))>1||after>before)return null;
+    return before-after;
+  }
+  function forecastReview(records,period){
+    const prior=records.filter(r=>r.month<period).sort((a,b)=>b.month.localeCompare(a.month));
+    const errors=[];
+    for(const row of prior.slice(0,6)){
+      if(cents(row.total)===null||prior.filter(r=>r.month===row.month).length!==1)continue;
+      const forecast=global.KomunalkaModel.forecast(prior.filter(r=>r.month<row.month),row.month);
+      if(forecast)errors.push(Math.abs(cents(forecast.predicted)-cents(row.total)));
+    }
+    return errors.length>=2?{count:errors.length,error:Math.round(errors.reduce((a,b)=>a+b,0)/errors.length)}:null;
+  }
+  global.KomunalkaInsights=Object.freeze({serviceReview,forecastReview,usage,compare,billComparison,comparisonForMonth});
 })(globalThis);

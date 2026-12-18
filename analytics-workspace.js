@@ -84,9 +84,73 @@ function billFactors(row){
   if(row.modeChanged)notes.push('Змінився режим оплати світла');
   return notes;
 }
+const review=document.createElement('section');
+review.className='analytics-forecast';
+review.id='usageReview';
+review.setAttribute('aria-labelledby','usageTitle');
+review.innerHTML=`
+  <h3 id="usageTitle">Споживання та економія</h3>
+  <p id="usagePeriod"></p>
+  <div id="usageRates" role="group" aria-label="Зменшити споживання на">
+    ${[5,10,15,20].map(rate=>'<button type="button" data-rate="'+rate+'">−'+rate+'%</button>').join('')}
+  </div>
+  <div id="usageResults" aria-live="polite"></div>
+  <details class="forecast-guide"><summary>Як рахуємо економію</summary>
+    <p>Зменшуємо споживання за лічильниками на вибраний відсоток за тарифами цього місяця. Для світла зберігаємо пропорцію дня й ночі та враховуємо зимовий ліміт. Фіксовані платежі не змінюємо. Це сценарій, фактичний рахунок може відрізнятися.</p>
+    <p>Звичний рівень — медіана останніх двох або трьох повних вимірів за попередні пів року. Виділяємо зростання від 35% і спад від 25%. Сезонність також впливає на споживання.</p>
+  </details>`;
+$('billComparisonCard').after(review);
+const accuracy=document.createElement('p');
+accuracy.id='forecastAccuracy';
+$('forecastConfidence').after(accuracy);
+let reduction=10;
+const tips={
+  water:'Перевірте, чи рухається лічильник, коли всі крани закриті.',
+  hotWater:'Перевірте, чи не підтікає змішувач гарячої води.',
+  gas:'Порівняйте з опалювальним сезоном торік і перевірте налаштування термостата.',
+  electro:'Перевірте графік роботи бойлера, обігрівача й інших потужних приладів.'
+};
+function renderUsage(current){
+  review.hidden=!current;
+  if(!current){$('usageResults').replaceChildren();return;}
+  $('usagePeriod').textContent=nameMonth(current.month)+' · змініть місяць у порівнянні вище';
+  const rows=KomunalkaInsights.serviceReview(monthEntries,current,reduction);
+  const priced=rows.filter(r=>r.saving!==null);
+  $('usageRates').hidden=!priced.length;
+  for(const button of $('usageRates').children)button.setAttribute('aria-pressed',String(Number(button.dataset.rate)===reduction));
+  const target=$('usageResults');
+  if(!rows.length){
+    target.textContent=monthEntries.filter(r=>r.month===current.month).length>1?
+      'Є кілька рахунків за цей місяць. Перевірте дублікати в історії.':
+      'Для аналізу потрібні попередні й поточні показники лічильника.';
+    return;
+  }
+  const quantity=n=>n.toLocaleString('uk-UA',{maximumFractionDigits:3});
+  const total=priced.reduce((sum,r)=>sum+r.saving,0);
+  const best=priced.slice().sort((a,b)=>b.saving-a.saving)[0];
+  const summary=priced.length?`<div class="bill-total"><div>Можлива економія за місяць<p>Споживання менше на ${reduction}%</p></div><strong>${money(total)}</strong></div>`:'';
+  const goal=best?.saving>0?`<p class="usage-goal">Найбільша економія · ${best.label.toLowerCase()}. Ціль на місяць — ${quantity(best.value*(1-reduction/100))} ${best.unit} замість ${quantity(best.value)} ${best.unit}.</p>`:'';
+  target.innerHTML=summary+goal+rows.map(r=>{
+    const difference=r.change===null?'':(r.change>0?'+':'')+r.change+'%';
+    const baseline=r.typical===null?'Замало попередніх вимірів':`Звично ${quantity(r.typical)} ${r.unit} за ${r.count} міс.`;
+    const year=r.year===null?'':' · торік '+quantity(r.year)+' '+r.unit;
+    const tip=r.tone==='high'?tips[r.id]:r.tone==='low'?'Якщо споживання не зменшувалося, звірте показники з лічильником.':'';
+    return `<article class="bill-line"><h4>${r.label} · ${quantity(r.value)} ${r.unit}</h4><strong data-tone="${r.tone}">${difference}</strong>
+      <p class="bill-factors">${baseline}${year}</p>
+      ${tip?'<p class="bill-factors">'+tip+'</p>':''}
+      ${r.saving!==null?'<p class="bill-factors">Економія · '+money(r.saving)+' за '+quantity(r.value*reduction/100)+' '+r.unit+'</p>':''}</article>`;
+  }).join('')+(rows.some(r=>r.saving===null&&r.value>0)?'<p class="usage-note">Без підтвердженого тарифу послуга не входить у суму економії.</p>':'');
+}
+$('usageRates').onclick=event=>{
+  const button=event.target.closest('button[data-rate]');
+  if(!button||ownerKey()!==viewOwner)return;
+  reduction=Number(button.dataset.rate);
+  renderUsage(selection().current);
+};
 function renderComparison(){
   const target=$('billComparisonResult');
   const {current,previous}=selection();
+  renderUsage(current);
   const bill=KomunalkaInsights.billComparison(previous,current);
   $('billExplainAI').hidden=isGuest||!bill;
   if(!bill){
@@ -199,7 +263,7 @@ window.addEventListener('resize',()=>{
 
 function renderAnalytics(comparisonPair) {
   const owner=ownerKey();
-  if(owner!==viewOwner){viewOwner=owner;selectedId=baseId=chartId='';rangeMonths=6;}
+  if(owner!==viewOwner){reduction=10;viewOwner=owner;selectedId=baseId=chartId='';rangeMonths=6;}
   monthEntries=periodEntries();
   if(comparisonPair&&entry(comparisonPair.current)&&entry(comparisonPair.previous)){
     selectedId=comparisonPair.current;
@@ -221,6 +285,11 @@ function renderAnalytics(comparisonPair) {
     ? `Оцінка за ${prediction.sampleMonths} міс. історії`
     : 'Для прогнозу потрібно щонайменше 3 місяці з одним записом за кожен місяць.';
   $('forecastCard').querySelector('details').hidden = !prediction;
+
+  const check=prediction&&KomunalkaInsights.forecastReview(monthEntries,nextMonth);
+  accuracy.hidden=!prediction;
+  accuracy.textContent=check?'Перевірено прогнозів на історичних даних — '+check.count+'. Середня абсолютна похибка — '+money(check.error)+'. Для кожного розрахунку взято лише давніші записи.':
+    prediction?'Для перевірки точності потрібно ще кілька місяців історії.':'';
 
   // YoY порівняння
   const yoy = sf.compareYearOverYear(curMonth);
