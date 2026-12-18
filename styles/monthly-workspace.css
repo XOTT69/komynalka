@@ -773,3 +773,19 @@
 #scanDialog #scanPhoto { touch-action:none; cursor:crosshair; }
 #scanDialog #scanCrop { max-height:110px; width:100%; object-fit:contain; }
 #scanDialog #scanStatus { font-weight:650; }
+
+#aiPanelInner .ai-tools { flex-wrap:wrap; gap:4px 12px; }
+#aiPanelInner #aiBrief { font-weight:700; background:var(--brand-light); border-radius:12px; padding:6px 12px; }
+#aiBriefDialog { margin:auto; padding:20px; width:min(94vw,490px); max-height:88dvh; overflow:auto; overscroll-behavior:contain; background:var(--ui-surface); color:var(--ui-text); border:0; border-radius:22px; font-size:14px; }
+#aiBriefDialog::backdrop { background:rgba(10,23,42,.58); }
+#aiBriefDialog .brief-head,#briefSpan {display:flex;align-items:center;justify-content:space-between;gap:6px;}
+#briefTitle {font-size:1.18rem;font-weight:750;}
+#aiBriefDialog button { min-height:44px;min-width:44px;font-weight:650; }
+#briefClose {font-size:24px;}
+#aiBriefDialog p {font-size:.84rem;line-height:1.5;margin:8px 0;overflow-wrap:anywhere;}
+#briefSpan button {flex:1;background:var(--brand-light);border-radius:12px;color:var(--brand);}
+#briefSpan button[aria-pressed=true] {background:#156452;color:white;}
+#briefFigures {white-space:pre-line;overflow-wrap:anywhere;line-height:1.7;margin:14px 0;padding:12px;border-radius:14px;background:var(--ui-soft);font-variant-numeric:tabular-nums;}
+#briefTopic,#briefSend {width:100%;min-height:44px;border-radius:12px;}
+#briefTopic {margin-top:5px;padding:8px;background:var(--ui-surface);color:inherit;border:1px solid var(--ui-line);font-size:16px;}
+#briefSend:disabled {opacity:.5;}

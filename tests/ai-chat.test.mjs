@@ -38,3 +38,59 @@ test('stored history outlives API context and general questions exclude utility 
 test('declined AI consent and network failures retain the typed question',async()=>{
   const p=chatPage();try{p.w.localStorage.setItem('k_ai_context_v1:anna','yes');p.w.confirm=()=>false;p.w.document.getElementById('aiInput').value='Моє питання';await p.ai._handleSend();assert.equal(p.w.document.getElementById('aiInput').value,'Моє питання');p.w.localStorage.setItem('k_ai_context_v1:anna','no');p.w.secureFetch=async()=>{throw new Error('Network offline');};await p.ai._handleSend();assert.equal(p.w.document.getElementById('aiInput').value,'Моє питання');assert.equal(p.ai.isLoading,false);}finally{p.close();}
 });
+
+test('address and context switches isolate outgoing chat and late answers',async()=>{
+ const p=chatPage(),w=p.w;
+ try{
+   let payload,finish;
+   w.currentAddressId='A';
+   w.secureFetch=()=>new Promise(resolve=>finish=resolve);
+   const request=p.ai.sendMessage('private A');
+   w.currentAddressId='B';
+   finish({ok:true,json:async()=>({success:true,choices:[{message:{content:'late A'}}]})});
+   await request;p.ai.open();
+   assert.doesNotMatch(w.document.getElementById('aiMessagesList').textContent,/private A|late A/);
+   w.secureFetch=async(m,h,b)=>{payload=b;return {ok:true,json:async()=>({success:true,choices:[{message:{content:'answer B'}}]})}};
+   await p.ai.sendMessage('question B');
+   assert.doesNotMatch(JSON.stringify(payload),/private A|late A/);
+   w.localStorage.setItem('k_ai_context_v1:anna','yes');
+   w.localStorage.setItem('k_ai_consent_v1:anna','yes');
+   await p.ai.sendMessage('with data');
+   assert.doesNotMatch(JSON.stringify(payload),/question B|answer B/);
+   w.localStorage.setItem('k_ai_context_v1:anna','no');
+   await p.ai.sendMessage('general question');
+   assert.doesNotMatch(JSON.stringify(payload),/with data/);
+ }finally{p.close();}
+});
+
+test('spending preview excludes ambiguous months and identifiers, checks stale figures, sends only the approved summary',async()=>{
+ const dom=new JSDOM('<body><div class="ai-tools"></div><div id="aiMessagesList"></div><textarea id="aiInput"></textarea></body>',{url:'https://example.org',runScripts:'outside-only'});
+ const w=dom.window,el=id=>w.document.getElementById(id);
+ try{
+   const calls=[];
+   Object.assign(w,{sessionLogin:'anna',currentAddressId:'privateAddress',isGuest:false,requestAnimationFrame:fn=>fn(),
+     getMonthKey:()=>'2026-12',getOutstandingAmount:r=>r.total-r.paidAmount,
+     currentAddressSnapshot:()=>({name:'Secret Street'}),addressPlan:()=>({base:100,years:{}}),
+     records:[{month:'2026-12',total:130,waterCost:130,paidAmount:50,note:'Secret note',paymentReference:'Private ID'},
+       {month:'2026-10',total:90,waterCost:90,paidAmount:90},{month:'2026-11',total:9999},{month:'2026-11',total:9999},
+       {month:'2027-01',total:7777},{month:'2025-12',total:8888}],
+     secureFetch:async(m,h,b)=>{calls.push(b);return {ok:true,json:async()=>({success:true,choices:[{message:{content:b.messages[0].content.includes('Нараховано 230')?'AI reply':'Other reply'}}]})}}});
+   w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+   w.HTMLDialogElement.prototype.close=function(){this.open=false};
+   for(const file of ['data-model','monthly-tasks','consumption-insights'])w.eval(await readFile(new URL('../'+file+'.js',import.meta.url),'utf8'));
+   w.eval(source);w.initAI();
+   await w.komunalkaAI.sendMessage('secret chat');calls.length=0;
+   el('aiBrief').click();el('briefSpan').firstElementChild.click();
+   assert.match(el('briefFigures').textContent,/Нараховано 220,00.*сплачено 140,00.*залишок 80,00/);
+   assert.match(el('briefFigures').textContent,/перевищення 30,00/);
+   w.records[0].total=140;el('briefSend').click();assert.equal(calls.length,0);
+   assert.match(el('briefStatus').textContent,/змінилися/);
+   el('briefSend').click();assert.equal(calls.length,1);
+   assert.equal(calls[0].messages.length,2);
+   assert.match(calls[0].messages[0].content,/Нараховано 230,00/);
+   assert.doesNotMatch(JSON.stringify(calls),/Secret|Private ID|privateAddress|secret chat|9999|7777|8888/);
+   await new Promise(resolve=>setTimeout(resolve,0));
+   await w.komunalkaAI.sendMessage('hello');
+   assert.doesNotMatch(JSON.stringify(calls[1]),/AI reply|Нараховано 230/);
+ }finally{w.close();}
+});
