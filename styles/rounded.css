@@ -437,3 +437,78 @@ html.dark { --curve-lift: 0 7px 24px rgb(0 0 0 / .14),inset 0 1px 0 rgb(255 255 
 }
 #adminToast.show {visibility:visible;opacity:1;transform:none;pointer-events:auto;transition-delay:0s;}
 @media(prefers-reduced-motion:reduce){#adminToast {transition:none;transform:none;}}
+
+/* Settings directory and account controls */
+#tabSettings #settingsMenu:not(.hidden):not([hidden]) {grid-template-columns:minmax(0,1fr);gap:12px;}
+#settingsMenu :is([hidden],[data-no-match]) {display:none !important;}
+#settingsMenu .settings-find {
+  display:flex;align-items:center;gap:10px;min-height:52px;padding:3px 6px 3px 17px;
+  border:1px solid var(--ui-line);border-radius:28px;background:var(--ui-surface);
+  color:var(--ui-muted);box-shadow:var(--curve-lift);
+}
+.settings-find:focus-within {outline:2px solid var(--brand);outline-offset:2px;}
+#settingsMenu #settingsSearch {width:0;min-width:0;flex:1;min-height:44px;font-size:16px;background:transparent;color:var(--ui-text);border:none;outline:none;}
+#settingsSearch::-webkit-search-cancel-button {appearance:none;}
+#settingsClear {width:44px;height:44px;flex:none;background:var(--ui-soft);color:var(--ui-text);}
+#settingsMatches {font-size:.9rem;color:var(--ui-muted);padding-inline:10px;line-height:1.45;}
+#settingsMatches:empty {display:none;}
+#settingsGroups {display:grid;gap:20px;}
+.settings-group h3 {margin:0 8px 8px;font-size:.92rem;font-weight:680;color:var(--ui-muted);}
+.settings-group>div {display:grid;gap:8px;grid-template-columns:minmax(0,1fr);}
+#settingsMenu .settings-link {padding:13px 14px;grid-template-columns:44px minmax(0,1fr) 14px;gap:12px;}
+#settingsMenu .settings-link strong {line-height:1.3;letter-spacing:-.012em;}
+#settingsMenu .settings-link small {margin-top:3px;color:var(--ui-muted);}
+#settingsMenu .settings-icon {height:44px;width:44px;font-size:1.1rem;}
+#settingsMenu :is(#energyOpen,[data-settings-open=reminders]) .settings-icon {background:var(--ui-warning-soft);color:var(--ui-warning);}
+#settingsMenu :is(#profileHomes,[data-settings-open=family],[data-settings-open=reports]) .settings-icon {background:var(--ui-success-soft);color:var(--ui-success);}
+#settingsMenu :is([data-settings-open=account],[data-settings-open=home],[data-settings-open=data]) .settings-icon {background:var(--brand-light);color:var(--brand);}
+#settingsMenu .settings-link>.fa-chevron-right {font-size:.82rem;color:var(--ui-muted);}
+@media(min-width:1000px){.settings-group>div {grid-template-columns:repeat(2,minmax(0,1fr));}}
+#tabSettings .settings-back {min-height:44px;padding:9px 15px;background:var(--brand-light);color:var(--brand);font-weight:650;}
+#settings-account .profile-heading {
+  padding:16px;border-radius:24px;gap:14px;
+  background:linear-gradient(135deg,var(--brand-light),var(--ui-surface));
+  border:1px solid var(--brand-border);
+}
+#settings-account #profileInitials {
+  display:grid;place-items:center;background:var(--action-bg);color:var(--action-text);
+  width:54px;height:54px;border-radius:50%;font-size:1.15rem;font-weight:750;
+}
+#settings-account .profile-access {border-top:1px solid var(--ui-line);padding-top:12px;}
+#settings-account .profile-access button {flex:1 1 135px;padding:10px 12px;font-size:.86rem;}
+#settings-account #userDisplayName {line-height:1.3;font-size:1.15rem;}
+#settings-account .theme-controls>div {gap:4px;padding:5px;background:var(--ui-soft);}
+#settings-account .theme-controls button {min-height:46px;}
+#settings-family .family-intro {background:var(--brand-light);border-radius:20px;font-size:.9rem;line-height:1.5;padding:14px 16px;margin:12px 0;}
+#familyContent .premium-card {background:var(--ui-surface);border:1px solid var(--ui-line);box-shadow:var(--curve-lift);padding:16px;}
+#familyContent :is(input:not([type=checkbox]),select) {background:var(--ui-soft);border-color:var(--ui-line);}
+#familyContent button.primary {background:var(--action-bg);color:var(--action-text);}
+#familyContent button:not(.danger,.primary) {color:var(--brand);background:var(--brand-light);border-color:transparent;}
+#familyContent .family-choice:has(:checked) {background:var(--brand-light);border-color:var(--brand);}
+#familyContent .family-event {padding:12px;background:var(--ui-soft);border:0;border-radius:16px;}
+#familyContent p {font-size:.88rem;color:var(--ui-muted);opacity:1;}
+#familyContent summary {padding-block:10px;min-height:44px;color:var(--brand);}
+#addressModalContent #addressListModal {max-height:none;overflow:visible;}
+#addressModalContent .address-card {grid-template-columns:38px minmax(0,1fr);padding:13px;gap:10px;background:var(--ui-surface);}
+#addressModalContent .address-card.is-current {background:var(--brand-light);border-color:var(--brand);}
+#addressModalContent .address-card-actions {grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+#addressModalContent .address-card-actions button {width:100%;height:auto;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:.81rem;padding:7px;background:var(--ui-soft);color:var(--ui-text);}
+#addressModalContent .address-card-actions .addr-del {color:var(--ui-danger);background:var(--ui-danger-soft);}
+#addressModalContent .addr-edit::after {content:"Змінити назву";}
+#addressModalContent .addr-archive::after {content:"В архів";}
+#addressModalContent .addr-restore::after {content:"Відновити";}
+#addressModalContent .addr-del::after {content:"Видалити";}
+@layer geometry {
+  #addressModalContent .address-card, #familyContent .family-choice {border-radius:20px !important;}
+  :is(dialog,.spring-modal,#appDialog>.premium-card,#quickActionsModal>div) {border-radius:var(--curve-sheet) !important;}
+}
+dialog::backdrop {background:rgb(12 22 41 / .52);}
+:where(dialog,.spring-modal,#appDialog>.premium-card) {overflow-wrap:anywhere;}
+dialog[open] {max-inline-size:calc(100vw - 20px);max-block-size:92dvh;overscroll-behavior:contain;}
+:is(dialog,#appDialog,.spring-modal) .dialog-actions {flex-wrap:wrap;gap:8px;}
+:is(dialog,#appDialog,.spring-modal) .dialog-actions button {min-height:46px;min-width:0;}
+@media(max-width:380px){
+  #settingsMenu .settings-link {gap:8px;padding:12px;}
+  #settings-account .profile-heading {padding:12px;gap:10px;}
+  #addressModalContent .address-card-actions {grid-template-columns:minmax(0,1fr);}
+}

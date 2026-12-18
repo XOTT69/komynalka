@@ -42,6 +42,17 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
  await p.locator('#entryReviewTitle').scrollIntoViewIfNeeded();assert.ok(await p.locator('#submitFormBtn').isVisible());
  await p.locator('#btnTabSettings').click();await p.waitForTimeout(350);if(width===390)await p.screenshot({path:`test-results/settings-${theme}.png`});
  await audit('settings');
+ const query=p.locator('#settingsSearch');
+ await query.fill('нічний тариф');
+ await p.locator('#settingsMatches').filter({hasText:'· 2'}).waitFor();
+ assert.equal(await p.locator('.settings-link:visible').count(),2);
+ await audit('settings-search');
+ await query.fill('абракадабра');
+ await p.locator('#settingsMatches').filter({hasText:'Збігів немає'}).waitFor();
+ await audit('settings-empty');
+ await p.locator('#settingsClear').click();
+ assert.equal(await query.inputValue(),'');
+ assert.ok(await p.locator('#profileHomes').isVisible());
  for(const id of ['energy','rent']){
    await p.locator('#'+id+'Open').click();
    await p.locator('#'+id+'Dialog').waitFor();
@@ -51,6 +62,14 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
    await p.locator('#'+id+'Close').click();
  }
  await p.locator('#profileHomes').click();
+ await p.locator('#addressModalContent:not(.translate-y-full)').waitFor();
+ await p.waitForTimeout(400);
+ await audit('address-list');
+ const addressName=p.locator('#addressListModal .address-card-copy strong').first();
+ const originalName=await addressName.textContent();
+ await addressName.evaluate(e=>e.textContent='Житловий комплекс «Південний» · квартира 1234567890');
+ await audit('address-long');
+ await addressName.evaluate((e,name)=>e.textContent=name,originalName);
  const edit=p.locator('.addr-edit').first();
  await edit.click();
  const addressInput=p.locator('#addressName');
