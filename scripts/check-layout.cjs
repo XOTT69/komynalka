@@ -138,5 +138,22 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
      }
    }
  }
+ const guest=await browser.newContext({viewport:{width,height:width===320?568:844},colorScheme:theme});
+ const auth=await guest.newPage();
+ auth.on('pageerror',e=>errors.push(e.message));
+ await auth.route('**/__demo/bootstrap.js',r=>r.fulfill({contentType:'application/javascript',body:'/* signed out */'}));
+ await auth.goto(new URL('/index.html',p.url()).href,{waitUntil:'domcontentloaded'});
+ await auth.locator('#splashScreen').waitFor({state:'hidden'});
+ await auth.locator('#authLogin').waitFor();
+ for(const mode of ['Login','Register']){
+   await auth.locator('#authMode'+mode).click();
+   await auth.waitForTimeout(300);
+   assert.equal(await auth.locator('#authPassConfirm').isVisible(),mode==='Register');
+   assert.ok(await auth.locator('#authScreen').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+   await checkText(auth,mode+' '+theme,overflow);
+ }
+ await auth.locator('#authModeLogin').click();
+ assert.ok(await auth.locator('#authPassConfirm').isHidden());
+ await guest.close();
  assert.deepEqual(errors,[]);results.push({width,theme,menuFixed:true,readingsFit:true,reminderDatesFit:true});await context.close();
 }console.log(JSON.stringify(results));assert.equal(overflow.length,0,'Text overflow detected. See TEXT_BOUNDS');}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});
