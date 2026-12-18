@@ -141,7 +141,11 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
  const guest=await browser.newContext({viewport:{width,height:width===320?568:844},colorScheme:theme});
  const auth=await guest.newPage();
  auth.on('pageerror',e=>errors.push(e.message));
- await auth.route('**/__demo/bootstrap.js',r=>r.fulfill({contentType:'application/javascript',body:'/* signed out */'}));
+ // Retain the demo Firebase implementation, but start with no saved account.
+ await auth.route('**/__demo/bootstrap.js',async route=>{
+   const response=await route.fetch();
+   await route.fulfill({response,body:await response.text()+";localStorage.removeItem('k_login');localStorage.removeItem('k_session');"});
+ });
  await auth.goto(new URL('/index.html',p.url()).href,{waitUntil:'domcontentloaded'});
  await auth.locator('#splashScreen').waitFor({state:'hidden'});
  await auth.locator('#authLogin').waitFor();
