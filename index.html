@@ -198,7 +198,18 @@
 
 <!-- ═══ TAB: Dashboard ═══ -->
 <div id="tabDashboard" class="tab-active space-y-4 pt-2">
-  <header class="page-heading dashboard-heading"><div><p id="dashMonthLabel">—</p><h2>Огляд</h2></div></header>
+  <header class="page-heading dashboard-heading"><div><p id="dashMonthLabel">—</p><h2>Огляд</h2></div>
+    <button hidden id="inboxBell" type="button" aria-haspopup="dialog" aria-label="Сповіщення"><i class="fa-solid fa-bell"></i><span hidden></span></button>
+  </header>
+  <dialog id="inboxDialog" aria-labelledby="inboxTitle">
+    <div class="inboxHead"><h2 id="inboxTitle">Сповіщення</h2><button type="button" aria-label="Закрити" id="inboxClose">×</button></div>
+    <p id="inboxHome"></p>
+    <div class="inboxHead"><button id="inboxFilter" type="button" aria-pressed="false">Лише нові</button><button id="inboxRead" type="button">Прочитати всі</button></div>
+    <div id="inboxList"></div>
+    <p id="inboxStatus" role="status"></p>
+    <label>День оплати наступного місяця <select id="inboxDay"><option value="0">Не задано</option></select></label>
+    <small>День оплати й прочитані сповіщення зберігаються на цьому пристрої для вибраної адреси.</small>
+  </dialog>
   <section id="monthlyMailActions" class="provider-month-actions" aria-label="Листи постачальникам" hidden></section>
   <div class="overview-workspace">
     <section class="dashboard-summary" aria-labelledby="balanceTitle">
