@@ -679,7 +679,7 @@ test('history totals cover all matches, respect search and reset without modifyi
 test('analytics uses calendar ranges, excludes ambiguous bills and preserves payment totals',async()=>{
   const account=legacyAccount(hash),home=account.addresses[0],base=home.records[0];
   home.records=['2026-02','2026-01','2025-11','2025-09','2025-09','2025-04','2025-02']
-    .map((month,i)=>({...base,month,id:'range-'+i,total:100,paidAmount:25,paymentStatus:'partial',waterCost:100,electroCost:0,gasCost:0,hotWaterCost:0,customCost:0}));
+    .map((month,i)=>({...base,month,id:'range-'+i,wPrev:10,wCur:i===0?10:12.5,_enteredCurrent:{wCur:i!==1},total:100,paidAmount:25,paymentStatus:'partial',waterCost:100,electroCost:0,gasCost:0,hotWaterCost:0,customCost:0}));
   const {env}=environment({anna:account});
   const extra=await readFile(new URL('../analytics-workspace.js',import.meta.url),'utf8');
   const p=await page(env,{},false,'',null,null,extra+'\noptionalModules.set("analytics",Promise.resolve());');
@@ -697,6 +697,12 @@ test('analytics uses calendar ranges, excludes ambiguous bills and preserves pay
       assert.equal(amount('trendDue'),75*n);
       assert.equal(el('trendServices').querySelector('progress').value,10000*n);
     }
+    el('usageMetrics').querySelector('[data-metric="water"]').click();
+    const labels=[...el('analyticsPlotButtons').children].map(b=>b.getAttribute('aria-label'));
+    assert.match(labels.at(-1),/0 м³/);
+    assert.match(labels.at(-2),/немає показників/);
+    assert.match(labels.at(-3),/2,5 м³/);
+    assert.equal(amount('trendTotal'),400);
     for(const [metric,value] of [['paid','25'],['due','75'],['total','100']]){
       d.querySelector('[data-metric="'+metric+'"]').click();
       assert.ok(el('analyticsMonthTotal').textContent.includes(value+',00'));

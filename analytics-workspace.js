@@ -9,15 +9,20 @@ const periodEntries=()=>[...records].filter(record=>/^\d{4}-(0[1-9]|1[0-2])$/.te
 let viewOwner='', selectedId='', baseId='', chartId='';
 let monthEntries=[];
 let chartState, rangeMonths=6, plotted=[],metric='total';
-const metrics={total:'Нараховано',paid:'Сплачено',due:'Залишок'};
+const metrics={total:'Нараховано',paid:'Сплачено',due:'Залишок',electro:'Світло',water:'Холодна вода',hotWater:'Гаряча вода',gas:'Газ'};
+const units={electro:'кВт·год',water:'м³',hotWater:'м³',gas:'м³'};
+const quantityLabel=value=>value.toLocaleString('uk-UA',{maximumFractionDigits:3});
 function metricValue(r){
+  if(units[metric])return KomunalkaInsights.recordedUsage(r,metric);
   const cents=Math.round(Number(r.total)*100),paid=Math.round(getPaidAmount(r)*100);
   return (metric==='paid'?paid:metric==='due'?Math.max(0,cents-paid):cents)/100;
 }
 function pointLabel(r){
-  return periodLabel(r)+' · '+metrics[metric].toLowerCase()+' '+fmt.format(metricValue(r))+' ₴';
+  const value=metricValue(r);
+  const amount=value===null?'немає показників':units[metric]?quantityLabel(value)+' '+units[metric]:fmt.format(value)+' ₴';
+  return periodLabel(r)+' · '+metrics[metric].toLowerCase()+' · '+amount;
 }
-$('trendStats').onclick=e=>{
+$('usageMetrics').onclick=$('trendStats').onclick=e=>{
   const button=e.target.closest('button[data-metric]');
   if(!button||!chartState||viewOwner!==ownerKey())return;
   metric=button.dataset.metric;
@@ -215,7 +220,7 @@ function renderUsage(current){
   const quantity=n=>n.toLocaleString('uk-UA',{maximumFractionDigits:3});
   const total=priced.reduce((sum,r)=>sum+r.saving,0);
   const best=priced.slice().sort((a,b)=>b.saving-a.saving)[0];
-  const after=bill!==null&&total<=bill&&priced.length?'<p class="usage-after">Рахунок за цим сценарієм · <b>'+money(bill-total)+'</b></p>':'';
+  const after=bill!==null&&total<=bill&&priced.length?amountBars('Нараховано',bill,'За сценарієм −'+reduction+'%',bill-total,'lower usage-after'):'';
   const summary=priced.length?`<div class="bill-total"><div>Можлива економія за місяць<p>Вибрані послуги · −${reduction}%</p></div><strong>${money(total)}</strong></div>`:eligible.length?'<p>Оберіть хоча б одну послугу для розрахунку.</p>':'';
   const goal=best?.saving>0?`<p class="usage-goal">Найбільша економія · ${best.label.toLowerCase()}. Ціль на місяць — ${quantity(best.value*(1-reduction/100))} ${best.unit} замість ${quantity(best.value)} ${best.unit}.</p>`:'';
   const alerts=rows.filter(r=>r.tone==='high'||r.tone==='low');
@@ -237,6 +242,12 @@ $('usageRates').onclick=event=>{
   reduction=Number(button.dataset.rate);
   renderUsage(selection().current);
 };
+// Compare amounts on a shared zero-based scale, retaining exact amounts in text.
+function amountBars(labelA,a,labelB,b,tone=''){
+  const max=Math.max(1,a,b);
+  const line=(label,value)=>`<div><span>${escapeHtml(label)}</span><b>${money(value)}</b></div><progress aria-hidden="true" max="${max}" value="${value}"></progress>`;
+  return `<div class="amount-bars ${tone}">${line(labelA,a)}${line(labelB,b)}</div>`;
+}
 function renderComparison(){
   const target=$('billComparisonResult');
   const {current,previous}=selection();
@@ -248,14 +259,17 @@ function renderComparison(){
     return;
   }
   const status=bill.delta===0?'Сума без змін':bill.delta>0?'Нараховано більше':'Нараховано менше';
+  const change=bill.before>0?Math.abs(bill.delta/bill.before)*100:0;
+  const percent=change?' · '+(change<0.1?'менше 0,1':change.toLocaleString('uk-UA',{maximumFractionDigits:1}))+'%':'';
+  const bars=amountBars(nameMonth(previous.month),bill.before,nameMonth(current.month),bill.after,bill.delta<0?'lower':bill.delta>0?'higher':'');
   const rows=bill.rows.map(row=>{
     const notes=billFactors(row);
     const items=row.items?.map(item=>`<li>${escapeHtml(item.name)} · ${item.from===0?'нове нарахування · ':item.to===0?'нарахування зникло · ':''}${signed(item.to-item.from)}</li>`).join('')||'';
     return `<article class="bill-line"><div><h4>${escapeHtml(row.label)}</h4><p>${money(row.from)} → ${money(row.to)}</p></div><strong>${signed(row.delta)}</strong>
       ${notes.length?`<p class="bill-factors">${notes.map(escapeHtml).join(' · ')}</p>`:''}${items?`<ul class="bill-factors">${items}</ul>`:''}</article>`;
   });
-  target.innerHTML=`<div class="bill-total"><div><strong>${status}</strong><p>${money(bill.before)} → ${money(bill.after)}</p></div><strong>${signed(bill.delta)}</strong></div>
-    <div class="bill-lines">${rows.join('')}${bill.residual?`<article class="bill-line"><div><h4>Різниця без розбивки</h4><p>У старих записах деталізація може бути неповною.</p></div><strong>${signed(bill.residual)}</strong></article>`:''}</div>`;
+  target.innerHTML=`<div class="bill-total"><div><strong>${status}${percent}</strong></div><strong>${signed(bill.delta)}</strong></div>
+    ${bars}<div class="bill-lines">${rows.join('')}${bill.residual?`<article class="bill-line"><div><h4>Різниця без розбивки</h4><p>У старих записах деталізація може бути неповною.</p></div><strong>${signed(bill.residual)}</strong></article>`:''}</div>`;
 }
 function renderPeriods(){
   const current=entry(selectedId)||monthEntries[0];
@@ -278,11 +292,15 @@ function applyChartSelection(record){
 }
 function renderMonthChart(state){
   chartState=state;
-  for(const b of $('trendStats').children)b.setAttribute('aria-pressed',String(b.dataset.metric===metric));
+  for(const b of [...$('trendStats').children,...$('usageMetrics').children])b.setAttribute('aria-pressed',String(b.dataset.metric===metric));
   $('analyticsChartCanvas').setAttribute('aria-label',metrics[metric]+' за місяцями'+(metric==='total'&&state[1]?'. Пунктир показує тренд.':''));
   const canvas=$('analyticsChartCanvas');
   if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)canvas.animate?.([{opacity:.5,transform:'scaleY(.94)'},{opacity:1,transform:'scaleY(1)'}],{duration:240,easing:'ease-out'});
   plotted=rangeSummary();
+  if(units[metric]&&plotted.length){
+    const count=plotted.filter(r=>metricValue(r)!==null).length;
+    $('trendCoverage').textContent+=' · '+metrics[metric]+' ('+units[metric]+') · '+count+' із '+plotted.length+' рахунків мають показники. Перерва в даних позначена рискою.';
+  }
   for(const button of $('trendRange').children)button.setAttribute('aria-pressed',String(Number(button.dataset.months)===rangeMonths));
   const buttons=$('analyticsPlotButtons');
   buttons.replaceChildren(...plotted.map(record=>{
@@ -479,8 +497,10 @@ function renderAnalytics(comparisonPair) {
   $('forecastValue').textContent = prediction ? `≈ ${Math.round(prediction.predicted).toLocaleString('uk-UA')} ₴` : '';
   const delta=$('forecastDelta'),last=monthEntries.find(r=>r.month<nextMonth);
   delta.hidden=true;delta.textContent='';
+  $('forecastBars').replaceChildren();
   if(prediction&&last&&monthEntries.filter(r=>r.month===last.month).length===1&&Number.isFinite(last.total)){
     const difference=Math.round(prediction.predicted*100)-Math.round(last.total*100);
+    $('forecastBars').innerHTML=amountBars(nameMonth(last.month),Math.round(last.total*100),'Прогноз · '+nameMonth(nextMonth),Math.round(prediction.predicted*100));
     delta.hidden=false;
     delta.textContent=(difference?signed(difference):'Без змін')+' проти останнього рахунку · '+nameMonth(last.month);
   }
@@ -586,7 +606,7 @@ function renderAnalyticsChart(curMonth, prediction, nextDate) {
 
   // Стовпчики
   visible.forEach((r, i) => {
-    const barH = Math.max(2, (values[i] / maxVal) * chartH);
+    const barH = values[i]>0?Math.max(2, (values[i] / maxVal) * chartH):0;
     const x = padding.left + i * barWidth + barPad;
     const y = padding.top + chartH - barH;
     const w = barWidth - barPad * 2;
@@ -596,14 +616,14 @@ function renderAnalyticsChart(curMonth, prediction, nextDate) {
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(x, y, w, barH, Math.min(9,barH/2,w/2)) : ctx.rect(x, y, w, barH);
     ctx.fillStyle = color;
-    ctx.fill();
+    if(barH)ctx.fill();
 
     ctx.globalAlpha=1;
     // Мітка місяця
     ctx.fillStyle = theme.getPropertyValue('--ui-muted').trim();
     ctx.font = 'bold 11px system-ui';
     ctx.textAlign = 'center';
-    const valueLabel = Math.round(values[i]).toLocaleString('uk-UA');
+    const valueLabel = values[i]===null?'—':units[metric]?quantityLabel(values[i]):Math.round(values[i]).toLocaleString('uk-UA');
     if(ctx.measureText(valueLabel).width < barWidth-4)ctx.fillText(valueLabel,x+w/2,y-5);
     ctx.fillText(r.month.slice(5)+'.'+r.month.slice(2,4), x + w / 2, height - 8);
   });

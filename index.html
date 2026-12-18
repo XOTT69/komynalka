@@ -698,6 +698,12 @@
       <button type="button" data-metric="paid" aria-pressed="false"><span>Сплачено</span><strong id="trendPaid"></strong></button>
       <button type="button" data-metric="due" aria-pressed="false"><span>Залишок</span><strong id="trendDue"></strong></button>
     </div>
+    <div id="usageMetrics" role="group" aria-label="Споживання на графіку">
+      <button type="button" data-metric="electro" aria-pressed="false">Світло</button>
+      <button type="button" data-metric="water" aria-pressed="false">Холодна вода</button>
+      <button type="button" data-metric="hotWater" aria-pressed="false">Гаряча вода</button>
+      <button type="button" data-metric="gas" aria-pressed="false">Газ</button>
+    </div>
     <p id="trendCoverage"></p>
     <div class="analytics-chart-scroll">
       <div id="analyticsPlot">
@@ -733,6 +739,7 @@
     </div>
     <p id="forecastValue"></p>
     <div id="forecastDelta" hidden></div>
+    <div id="forecastBars"></div>
     <p id="forecastConfidence"></p>
     <details class="forecast-guide">
       <summary>Як розраховано</summary>
