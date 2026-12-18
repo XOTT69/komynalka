@@ -589,3 +589,30 @@ dialog[open] {max-inline-size:calc(100vw - 20px);max-block-size:92dvh;overscroll
 @layer geometry {
   #inboxDialog .inboxModes button,#inboxDialog :is(#inboxPrev,#inboxNext,#inboxClose) {border-radius:999px!important;}
 }
+
+/* Payment history */
+.record-arrow {display:grid;place-items:center;height:32px;border-radius:50%;background:var(--ui-soft);color:var(--ui-muted);}
+.tariff-change {color:var(--ui-muted);}
+#openPayments,#paymentsView button,#paymentQuery {min-height:44px;padding:10px 14px;background:var(--ui-soft);color:var(--ui-text);font-size:.9rem;font-weight:650;}
+#openPayments {display:flex;gap:12px;align-items:center;text-align:left;width:100%;background:var(--brand-light);color:var(--brand);}
+#openPayments i:last-child {margin-left:auto;}
+#paymentsView {margin:auto;width:min(94vw,460px);max-height:88dvh;padding:clamp(14px,4vw,22px);background:var(--ui-surface);color:var(--ui-text);overscroll-behavior:contain;overflow-wrap:anywhere;}
+#paymentsView::backdrop {background:rgb(10 21 40/.55);}
+#paymentsView header {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#paymentsView h3 {font-size:1.25rem;font-weight:750;}
+#paymentsView header button {font-size:1.4rem;padding:0;width:44px;border-radius:50%;}
+#paymentsView p {font-size:.875rem;line-height:1.5;margin:10px 0;color:var(--ui-muted);}
+#paymentQuery {width:100%;font-size:1rem;border-radius:16px;font-weight:450;}
+#paymentModes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;}
+#paymentModes [aria-pressed=true] {background:var(--action-bg);color:var(--action-text);}
+#paymentsView #paymentCount {font-weight:650;color:var(--ui-text);}
+#paymentRows {display:grid;gap:10px;font-variant-numeric:tabular-nums;}
+#paymentRows details {border:1px solid var(--curve-edge);background:var(--ui-soft);padding:0 14px;border-radius:20px;}
+#paymentRows summary {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;cursor:pointer;padding-block:14px;}
+#paymentRows summary::-webkit-details-marker {display:none;}
+#paymentRows summary small {flex:1 0 80%;color:var(--ui-muted);}
+#paymentRows summary::after {content:'+';color:var(--brand);font-weight:700;}
+#paymentRows details[open] summary::after {content:'−';}
+#paymentRows details[open] summary {border-bottom:1px solid var(--ui-line);}
+#paymentRows b {color:var(--ui-success);}
+#morePayments {margin-top:10px;width:100%;}

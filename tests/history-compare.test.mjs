@@ -30,3 +30,19 @@ test('history comparison is read-only, reflects selected period, supports zero a
   assert.equal(JSON.stringify(rows),before);
  }finally{window.close();}
 });
+
+test('payment archive searches beyond the first page, preserves cents and omits unpaid bills',async()=>{
+ const {paymentIndex,paymentMatches}=await import('../history-compare.js');
+ const rows=Array.from({length:50},()=>bill('2025-10',18));
+ rows.push({...bill('2025-11',2000),paidAmount:1234.56,paymentReference:'UA 123-A',paymentDate:'2025-12-02'},
+   {...bill('2025-12',20),paidAmount:20});
+ const index=paymentIndex(rows,r=>r.paidAmount);
+ assert.equal(index.length,2);
+ for(const q of ['ua123-a','02.12.2025','1 234,56','1234.56','листопад']){
+   const matches=paymentMatches(index,'part',q);
+   assert.equal(matches.length,1);
+   assert.equal(matches[0].total-matches[0].amount,76544);
+ }
+ assert.equal(paymentMatches(index,'full','')[0].amount,2000);
+ assert.equal(paymentMatches(index,'ref','').length,1);
+});
