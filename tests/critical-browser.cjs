@@ -33,6 +33,32 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    await page.locator('#onboardingNext').click();
    await page.locator('#onboardingDialog').waitFor({state:'hidden'});
    assert.equal(await page.locator('#wPrev').inputValue(),'267');
+   // A synthetic PNG exercises the same file decoder and canvas as a photo.
+   await page.locator('#scanMeter').click();
+   await page.locator('#scanDialog').waitFor({state:'visible'});
+   const png=await page.evaluate(()=>{
+     const canvas=document.createElement('canvas');canvas.width=180;canvas.height=100;
+     const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,180,100);ctx.fillStyle='black';
+     const bars=[[14,4,32,10],[45,13,10,31],[45,56,10,31],[14,86,32,10],[5,56,10,31],[5,13,10,31],[14,45,32,10]];
+     ['abdeg','abcdefg','abcdef'].forEach((letters,i)=>{
+       for(const ch of letters){const [x,y,w,h]=bars[ch.charCodeAt(0)-97];ctx.fillRect(x+i*60,y,w,h);}
+     });
+     return canvas.toDataURL().split(',')[1];
+   });
+   await page.locator('#scanFile').setInputFiles({name:'meter.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+   await page.locator('#scanCount').selectOption('3');
+   await page.locator('#scanRead').click();
+   assert.equal(await page.locator('#scanValue').inputValue(),'280');
+   assert.ok(await page.locator('#scanApply').isDisabled());
+   const original=await page.locator('#wCur').inputValue();
+   await page.locator('#scanValue').fill('260');
+   await page.locator('#scanConfirm').check();await page.locator('#scanApply').click();
+   assert.match(await page.locator('#scanStatus').textContent(),/менший/);
+   assert.equal(await page.locator('#wCur').inputValue(),original);
+   await page.locator('#scanRead').click();
+   await page.locator('#scanConfirm').check();await page.locator('#scanApply').click();
+   await page.locator('#scanDialog').waitFor({state:'hidden'});
+   assert.equal(await page.locator('#wCur').inputValue(),'280');
    await page.locator('#wCur').fill('280');await page.locator('#dPrev').fill('0');await page.locator('#dCur').fill('0');
    await page.locator('#btnTabDashboard').click();
    await page.reload();await page.locator('#appScreen').waitFor({state:'visible'});

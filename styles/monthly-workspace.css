@@ -741,3 +741,35 @@
 .dark #financialPlan [data-over=true] { color:#ffb882; }
 #financialPlan .bill-action { width:100%; }
 #cancelPlan { min-height:44px; width:100%; color:var(--brand); font-weight:650; }
+
+#scanMeter { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; margin-block:10px; }
+#scanDialog {
+  margin:auto; width:min(94vw,490px); max-height:90dvh; padding:18px;
+  border:0; border-radius:22px; overflow:auto; overscroll-behavior:contain;
+  background:var(--ui-surface,#fff); color:var(--ui-text,#132034); font-size:14px;
+}
+#scanDialog::backdrop { background:rgba(10,24,42,.55); }
+#scanDialog h2 { font-size:1.15rem; font-weight:750; }
+#scanDialog .scan-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+#scanDialog .scan-row label { flex:1; }
+#scanDialog p { font-size:.83rem; margin:8px 0; overflow-wrap:anywhere; }
+#scanDialog label { display:block; font-weight:600; margin:8px 0; }
+#scanDialog input:not([type=checkbox]),#scanDialog select {
+  display:block; width:100%; min-width:0; margin-top:4px; padding:8px;
+  border:1px solid var(--ui-line,#adbacc); border-radius:12px; font-size:16px;
+  color:inherit; background:transparent; min-height:44px;
+}
+#scanDialog .scan-check { display:flex; align-items:center; min-height:44px; gap:10px; }
+#scanDialog .scan-check input { width:20px; height:20px; flex-shrink:0; }
+#scanDialog .scan-file { position:relative; overflow:hidden; background:#146550; text-align:center; color:white; padding:13px; border-radius:12px; }
+#scanDialog .scan-file:focus-within { outline:3px solid #4199f5; }
+#scanDialog #scanFile { position:absolute; inset:0; opacity:0; margin:0; height:100%; cursor:pointer; }
+#scanDialog button,#scanDialog summary { min-width:44px; min-height:44px; font-weight:650; cursor:pointer; }
+#scanDialog summary { padding-block:10px; }
+#scanDialog button:disabled { opacity:.5; cursor:default; }
+#scanDialog .bill-action { width:100%; }
+#scanDialog #scanClose { font-size:24px; }
+#scanDialog canvas { display:block; max-width:100%; height:auto; width:auto; margin:8px auto; max-height:36dvh; }
+#scanDialog #scanPhoto { touch-action:none; cursor:crosshair; }
+#scanDialog #scanCrop { max-height:110px; width:100%; object-fit:contain; }
+#scanDialog #scanStatus { font-weight:650; }
