@@ -1,3 +1,4 @@
+import {scheduledMessages} from './telegram-menu.js';
 import {recordMetrics} from './service-metrics.js';
 import {buildPushPayload} from '@block65/webcrypto-web-push';
 import {sendTelegram} from './telegram.js';
@@ -72,6 +73,7 @@ export async function deliverReminders(ctx,env,send=sendReminder,now=new Date(),
   const date=R.calendar(now),[hour,minute]=time.split(':').map(Number);if(date.hour*60+date.minute<hour*60+minute)return;
   const today=`${R.monthKey(date.year,date.month)}-${String(date.day).padStart(2,'0')}`;
   const addresses=(state.value.addresses||[{id:'default',prefs:state.value.prefs||{}}]).filter(address=>!address?.archivedAt);
+  if(telegram?.chatId)await scheduledMessages(ctx,env,telegram,state.value,now,sendTg);
   const reminders=addresses.flatMap(a=>R.due(a,state.value.accountSettings||{},now));if(!reminders.length)return;
   const labels=[...new Set(reminders.map(r=>r.label))];
   const addressId=String(reminders[0].addressId||'default');
