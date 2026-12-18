@@ -512,3 +512,10 @@ dialog[open] {max-inline-size:calc(100vw - 20px);max-block-size:92dvh;overscroll
   #settings-account .profile-heading {padding:12px;gap:10px;}
   #addressModalContent .address-card-actions {grid-template-columns:minmax(0,1fr);}
 }
+
+/* The address picker lives outside #appScreen. */
+#addressModalContent .address-card-copy {min-width:0;max-width:100%;}
+#addressModalContent .address-card-copy :is(strong,small) {
+  display:block;white-space:normal;overflow-wrap:anywhere;word-break:normal;
+  overflow:visible;text-overflow:clip;line-height:1.4;
+}
