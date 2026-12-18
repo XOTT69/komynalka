@@ -99,6 +99,15 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
    const stats=await p.locator('#trendStats').boundingBox();
    assert.ok(stats.x>=0 && stats.x+stats.width<=width+1);
  }
+ for(const metric of ['electro','water','hotWater','gas']){
+   const option=p.locator('#usageMetrics [data-metric='+metric+']');
+   await option.click();
+   assert.equal(await option.getAttribute('aria-pressed'),'true');
+   assert.equal(await p.locator('#trendStats [aria-pressed=true]').count(),0);
+   await p.locator('#analyticsPlotButtons button').last().click();
+   assert.match(await p.locator('#analyticsMonthTotal').textContent(),/м³|кВт·год|немає показників/);
+ }
+ await audit('consumption');
  for(const metric of ['paid','due','total']){
    const b=p.locator('[data-metric='+metric+']');await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');
  }
