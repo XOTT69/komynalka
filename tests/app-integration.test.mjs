@@ -679,7 +679,7 @@ test('analytics uses calendar ranges, excludes ambiguous bills and preserves pay
     .map((month,i)=>({...base,month,id:'range-'+i,total:100,paidAmount:25,paymentStatus:'partial',waterCost:100,electroCost:0,gasCost:0,hotWaterCost:0,customCost:0}));
   const {env}=environment({anna:account});
   const extra=await readFile(new URL('../analytics-workspace.js',import.meta.url),'utf8');
-  const p=await page(env,{},false,'',null,null,extra);
+  const p=await page(env,{},false,'',null,null,extra+'\noptionalModules.set("analytics",Promise.resolve());');
   try{
     await p.w.performLogin('anna',password,false);
     const d=p.w.document,el=id=>d.getElementById(id);
@@ -696,6 +696,13 @@ test('analytics uses calendar ranges, excludes ambiguous bills and preserves pay
     }
     el('analyticsPlotButtons').firstElementChild.click();
     assert.equal(el('billSelectedPeriod').value,'range-5');
+    el('btnTabDashboard').click();
+    const before=JSON.stringify(p.w.currentAddressSnapshot());
+    el('dashSavings').click();
+    await Promise.resolve();
+    assert.equal(d.activeElement.id,'usageTitle');
+    assert.equal(el('billSelectedPeriod').value,'range-0');
+    assert.equal(JSON.stringify(p.w.currentAddressSnapshot()),before);
     assert.deepEqual(p.errors,[]);
   }finally{p.close();}
 });

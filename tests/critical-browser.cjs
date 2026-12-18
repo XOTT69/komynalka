@@ -93,6 +93,14 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    await page.locator('#addressHeaderTrigger').click();
    await page.locator('[data-addr-id=demo-home]').click();
    await page.locator('#addressModal').waitFor({state:'hidden'});
+   await page.locator('#btnTabDashboard').click();
+   assert.ok(await page.locator('#monthlyTasksCount').isVisible());
+   assert.equal(await page.locator('.home-tools button:visible').count(),4);
+   assert.ok(await page.locator('.home-tools').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+   await page.locator('#dashEnergy').click();
+   await page.locator('#energyDialog[open] #energyClose').click();
+   await page.locator('#dashSavings').click();
+   await page.locator('#usageTitle:focus').waitFor();
    await page.locator('#btnTabDashboard').click();await page.locator('#monthlySummaryOpen').click();
    await page.locator('#monthlySummaryDialog').waitFor({state:'visible'});
    assert.match(await page.locator('#monthlySummaryText').inputValue(),/Нараховано:/);

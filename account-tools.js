@@ -1,4 +1,3 @@
-/* Account operations use the same validated snapshots and recovery copies as sync. */
 (function(){
   'use strict';
   let pendingImport=null,sessionRequest=0;
@@ -72,3 +71,10 @@ for(const name of ['Rent','Energy']){
     }catch{showToast('Не вдалося відкрити розділ.','⚠️');}
   });
 }
+$('dashEnergy')?.addEventListener('click',()=>$('energyOpen').click());
+$('dashSavings')?.addEventListener('click',async()=>{
+  const owner=sessionLogin,address=currentAddressId;
+  switchTab('tabAnalytics');
+  try{await loadOptionalModule('analytics');}catch{return;}
+  if(owner===sessionLogin&&address===currentAddressId)window.KomunalkaAnalytics.openSavings();
+});

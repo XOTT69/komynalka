@@ -579,6 +579,21 @@ function renderAnalyticsChart(curMonth, prediction, nextDate) {
 
 }
 
+function openSavings(){
+  if(!$('tabAnalytics').classList.contains('tab-active'))return;
+  if(!monthEntries.length){
+    showToast('Додайте перший запис, щоб розрахувати економію.','ℹ️');
+    return;
+  }
+  const period=monthEntries.find(r=>r.month===getMonthKey())||monthEntries[0];
+  const picker=$('billSelectedPeriod');
+  picker.value=String(period.id);
+  picker.dispatchEvent(new Event('change'));
+  const title=$('usageTitle');
+  title.tabIndex=-1;
+  review.scrollIntoView?.({block:'start',behavior:'instant'});
+  title.focus({preventScroll:true});
+}
 function openComparison(current,previous){
   renderAnalytics({current:String(current),previous:String(previous)});
   const title=$('billComparisonTitle');
@@ -588,5 +603,5 @@ function openComparison(current,previous){
     title.focus({preventScroll:true});
   });
 }
-window.KomunalkaAnalytics=Object.freeze({render:renderAnalytics,openComparison,openPlan});
+window.KomunalkaAnalytics=Object.freeze({render:renderAnalytics,openComparison,openPlan,openSavings});
 })();
