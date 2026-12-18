@@ -42,3 +42,17 @@
     delete events[key];$('meterEventsInput').value=JSON.stringify(events);$(key).value=previous.oldPrevious;$(key.replace('Prev','Cur')).value='';$('meterEventsInput').dispatchEvent(new Event('input',{bubbles:true}));calculatePreview();close();
   });
 })();
+
+document.getElementById('scanMeter')?.addEventListener('click',async function(){
+  if(!requireEdit())return;
+  this.disabled=true;
+  try{
+    if(!window.MeterScan)await new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='meter-scan.js';script.onload=resolve;script.onerror=reject;
+      document.head.append(script);
+    });
+    if(document.getElementById('tabCalc').classList.contains('tab-active'))window.MeterScan.open();
+  }catch{showToast('Не вдалося відкрити фото. Спробуйте ще раз.','⚠️');}
+  finally{this.disabled=false;}
+});
