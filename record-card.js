@@ -6,7 +6,7 @@ function createRecordCard(rec) {
   const recPaid = isRecordPaid(rec), paymentStatus = getPaymentStatus(rec), paidAmount = getPaidAmount(rec), outstanding = getOutstandingAmount(rec);
   const paymentDateLabel=formatPaymentDate(rec.paymentDate),paymentReference=String(rec.paymentReference||'').trim().slice(0,120);
   card.className = `premium-card swipe-card p-5 relative overflow-hidden cursor-pointer select-none ${recPaid ? '' : 'ring-1 ring-orange-400/20'}`;
-  const dStr = new Date(rec.month + '-01').toLocaleString('uk-UA', { month: 'long' });
+  const dStr = new Date(rec.month+'-01T12:00:00Z').toLocaleString('uk-UA',{month:'long',timeZone:'UTC'});
   const [rY, rM] = rec.month.split('-');
 
   // Рахуємо лише активні послуги
@@ -16,30 +16,18 @@ function createRecordCard(rec) {
   const showG  = (rec._filled?.gas      || rec.gasCost > 0);
   const showC  = rec.customCost > 0;
 
-  const filledServices = [];
-  if (showW)  filledServices.push('💧');
-  if (showHW) filledServices.push('🌡️');
-  if (showE)  filledServices.push('⚡');
-  if (showG)  filledServices.push('🔥');
-  if (showC)  filledServices.push('📦');
-
-  const totalExp = (prefs.showWater?1:0)+(prefs.showHotWater?1:0)+(prefs.showElectro?1:0)+(prefs.showGas?1:0)+(activeCustomServices().length>0?1:0);
-  const isPartial = filledServices.length < totalExp && filledServices.length > 0;
-  const partialBadge = isPartial ? `<span class="text-[9px] font-bold text-amber-600 bg-amber-50 dark:bg-amber-500/10 px-2 py-0.5 rounded-md ml-2">Частково</span>` : '';
-  const prevYR = records.find(r => r.month === (parseInt(rY)-1) + '-' + rM);
-  let yoy = '';
-  if (prevYR && prevYR.total > 0 && rec.total > 0) {
-    const p = Math.round(((rec.total - prevYR.total) / prevYR.total) * 100);
-    if (p < 0) yoy = `<span class="text-[9px] font-bold text-green-600 bg-green-50 dark:bg-green-500/10 px-2 py-0.5 rounded-md ml-2">↓${Math.abs(p)}%</span>`;
-    else if (p > 0) yoy = `<span class="text-[9px] font-bold text-red-500 bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded-md ml-2">↑+${p}%</span>`;
-  }
+  const filled=[showW,showHW,showE,showG,showC].filter(Boolean).length;
+  const expected=[prefs.showWater,prefs.showHotWater,prefs.showElectro,prefs.showGas,activeCustomServices().length].filter(Boolean).length;
+  const partialBadge=filled&&filled<expected?'<span>Не всі послуги</span>':'';
+  const yearAgo=(Number(rY)-1)+'-'+rM;
+  const prior=records.filter(r=>r.month===yearAgo);
+  const percent=prior.length===1&&prior[0].total>0&&rec.total>0?Math.round((rec.total/prior[0].total-1)*100):0;
+  const yoy=percent?`<span>За рік ${percent>0?'+':''}${percent}%</span>`:'';
 
   // Доля тільки активних
-  const activeTotal = (showW ? rec.waterCost||0 : 0) + (showHW ? rec.hotWaterCost||0 : 0) + (showE ? rec.electroCost||0 : 0) + (showG ? rec.gasCost||0 : 0) + (showC ? rec.customCost||0 : 0);
-  const pW  = activeTotal > 0 ? ((showW  ? rec.waterCost||0    : 0) / activeTotal) * 100 : 0;
-  const pHW = activeTotal > 0 ? ((showHW ? rec.hotWaterCost||0 : 0) / activeTotal) * 100 : 0;
-  const pE  = activeTotal > 0 ? ((showE  ? rec.electroCost||0  : 0) / activeTotal) * 100 : 0;
-  const pG  = activeTotal > 0 ? ((showG  ? rec.gasCost||0      : 0) / activeTotal) * 100 : 0;
+  const costs=[rec.waterCost,rec.hotWaterCost,rec.electroCost,rec.gasCost,rec.customCost].map(n=>Math.max(0,Number(n)||0));
+  const activeTotal=costs.reduce((a,b)=>a+b,0);
+  const [pW,pHW,pE,pG]=costs.map(n=>activeTotal?n/activeTotal*100:0);
   const conic = `conic-gradient(#3b82f6 0% ${pW}%,#ef4444 ${pW}% ${pW+pHW}%,#eab308 ${pW+pHW}% ${pW+pHW+pE}%,#f97316 ${pW+pHW+pE}% ${pW+pHW+pE+pG}%,#a855f7 ${pW+pHW+pE+pG}% 100%)`;
   const recId = rec.id;
   card.dataset.providerRecordMonth=rec.month;
@@ -59,9 +47,9 @@ function createRecordCard(rec) {
   card.innerHTML = `
     <div class="record-summary flex justify-between items-center relative z-10" data-toggle-details="${escapeAttr(recId)}" role="button" tabindex="0" aria-expanded="false">
       <div>
-        <h4 class="font-bold text-xl capitalize text-slate-900 dark:text-white mb-1.5">${escapeHtml(dStr)}</h4>
-        <div class="flex items-center flex-wrap gap-1">
-          <span class="text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg ${recPaid ? 'bg-brand-light text-brand' : paymentStatus === 'partial' ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/20 dark:text-yellow-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400'}">${getPaymentLabel(rec)}</span>
+        <h4 class="font-bold text-xl capitalize text-slate-900 dark:text-white mb-1.5">${escapeHtml(dStr)} <small>${escapeHtml(rY)}</small></h4>
+        <div class="record-tags">
+          <span data-payment="${paymentStatus}">${getPaymentLabel(rec)}</span>
           ${partialBadge}${yoy}${tariffChangedBadge}
         </div>
       </div>
@@ -72,11 +60,12 @@ function createRecordCard(rec) {
     </div>
   ${mailServices.length?`<div class="history-mail-actions">${mailServices.map(service=>`<button type="button" data-history-mail="${escapeAttr(service.id)}"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Лист · ${escapeHtml(service.label)}</button>`).join('')}</div>`:''}
     <div class="details-panel hidden">
+      <div class="record-compare"><button type="button" data-compare>Порівняти місяці</button></div>
       <div class="border-t border-slate-100 dark:border-white/5 pt-5 mt-5">
-        ${rec.total > 0 ? `<div class="flex items-center gap-4 bg-slate-50 dark:bg-black/50 p-4 rounded-2xl border border-slate-100 dark:border-white/5 mb-5"><div class="w-14 h-14 rounded-full shrink-0 shadow-sm border border-slate-200 dark:border-white/10" style="background:${conic}"></div><div class="flex flex-col gap-1 text-[10px] font-bold text-slate-500 w-full">${pW>0?`<div class="flex justify-between"><span>💧 Вода</span><span>${Math.round(pW)}%</span></div>`:''}${pHW>0?`<div class="flex justify-between"><span>🌡️ Гар.</span><span>${Math.round(pHW)}%</span></div>`:''}${pE>0?`<div class="flex justify-between"><span>⚡ Світло</span><span>${Math.round(pE)}%</span></div>`:''}${pG>0?`<div class="flex justify-between"><span>🔥 Газ</span><span>${Math.round(pG)}%</span></div>`:''}${(100-pW-pHW-pE-pG)>1?`<div class="flex justify-between"><span>📦 Інше</span><span>${Math.round(100-pW-pHW-pE-pG)}%</span></div>`:''}</div></div>` : ''}
+        ${rec.total > 0 ? `<div class="flex items-center gap-4 bg-slate-50 dark:bg-black/50 p-4 rounded-2xl border border-slate-100 dark:border-white/5 mb-5"><div class="w-14 h-14 rounded-full shrink-0 shadow-sm border border-slate-200 dark:border-white/10" style="background:${conic}"></div><div class="flex flex-col gap-1 text-[10px] font-bold text-slate-500 w-full">${pW>0?`<div class="flex justify-between"><span>💧 Вода</span><span>${Math.round(pW)}%</span></div>`:''}${pHW>0?`<div class="flex justify-between"><span>🌡️ Гаряча вода</span><span>${Math.round(pHW)}%</span></div>`:''}${pE>0?`<div class="flex justify-between"><span>⚡ Світло</span><span>${Math.round(pE)}%</span></div>`:''}${pG>0?`<div class="flex justify-between"><span>🔥 Газ</span><span>${Math.round(pG)}%</span></div>`:''}${(100-pW-pHW-pE-pG)>1?`<div class="flex justify-between"><span>📦 Інше</span><span>${Math.round(100-pW-pHW-pE-pG)}%</span></div>`:''}</div></div>` : ''}
         <div class="space-y-3">
           ${Object.keys(rec._meterEvents||{}).length?'<p class="meter-replacement-note">У цьому місяці враховано заміну лічильника: споживання до й після заміни.</p>':''}${showW ? `<div class="flex justify-between"><span class="font-bold">💧 Вода</span><span class="font-black">${fmt.format(rec.waterCost)} ₴</span></div><div class="flex justify-between text-[11px] font-bold text-slate-500 bg-slate-50 dark:bg-black/50 px-3 py-2 rounded-xl"><span>${escapeHtml(rec.wPrev)}→${escapeHtml(rec.wCur)}</span><span class="text-blue-500">+${recordUsage(rec,'wPrev','wCur')} м³</span></div>` : ''}
-          ${showHW ? `<div class="flex justify-between"><span class="font-bold">🌡️ Гар.</span><span class="font-black">${fmt.format(rec.hotWaterCost)} ₴</span></div><div class="flex justify-between text-[11px] font-bold text-slate-500 bg-slate-50 dark:bg-black/50 px-3 py-2 rounded-xl"><span>${escapeHtml(rec.hwPrev)}→${escapeHtml(rec.hwCur)}</span><span class="text-red-500">+${recordUsage(rec,'hwPrev','hwCur')} м³</span></div>` : ''}
+          ${showHW ? `<div class="flex justify-between"><span class="font-bold">🌡️ Гаряча вода</span><span class="font-black">${fmt.format(rec.hotWaterCost)} ₴</span></div><div class="flex justify-between text-[11px] font-bold text-slate-500 bg-slate-50 dark:bg-black/50 px-3 py-2 rounded-xl"><span>${escapeHtml(rec.hwPrev)}→${escapeHtml(rec.hwCur)}</span><span class="text-red-500">+${recordUsage(rec,'hwPrev','hwCur')} м³</span></div>` : ''}
           ${showE ? `<div class="flex justify-between"><span class="font-bold">⚡ Світло</span><span class="font-black">${fmt.format(rec.electroCost)} ₴</span></div><div class="flex justify-between text-[11px] font-bold text-slate-500 bg-slate-50 dark:bg-black/50 px-3 py-2 rounded-xl"><span>Д:${escapeHtml(rec.dPrev)}→${escapeHtml(rec.dCur)}</span><span class="text-yellow-600">+${recordUsage(rec,'dPrev','dCur')}</span></div>${(rec.nCur||rec.nPrev)?`<div class="flex justify-between text-[11px] font-bold text-slate-500 bg-slate-50 dark:bg-black/50 px-3 py-2 rounded-xl mt-1"><span>Н:${escapeHtml(rec.nPrev)}→${escapeHtml(rec.nCur)}</span><span class="text-indigo-500">+${recordUsage(rec,'nPrev','nCur')}</span></div>`:''}` : ''}
           ${showG ? `<div class="flex justify-between"><span class="font-bold">🔥 Газ</span><span class="font-black">${fmt.format(rec.gasCost)} ₴</span></div><div class="flex justify-between text-[11px] font-bold text-slate-500 bg-slate-50 dark:bg-black/50 px-3 py-2 rounded-xl"><span>${escapeHtml(rec.gPrev)}→${escapeHtml(rec.gCur)}</span><span class="text-orange-500">+${recordUsage(rec,'gPrev','gCur')} м³</span></div>` : ''}
           ${showC ? `<div class="flex justify-between"><span class="font-bold">📦 Інше</span><span class="font-black">${fmt.format(rec.customCost)} ₴</span></div>${rec.customData ? Object.values(rec.customData).filter(s=>s.val>0).map(s=>`<div class="flex justify-between text-[11px] font-bold text-slate-500 bg-slate-50 dark:bg-black/50 px-3 py-2 rounded-xl"><span>${escapeHtml(s.name)}</span><span class="text-purple-500">${fmt.format(s.val)} ₴</span></div>`).join('') : ''}` : ''}
@@ -95,15 +84,16 @@ function createRecordCard(rec) {
       </div>
     </div>`;
 
-  const swL = document.createElement('div'); swL.className = 'swipe-bg-left'; swL.innerHTML = '<i class="fa-solid fa-trash mr-2"></i>Видалити';
-  const swR = document.createElement('div'); swR.className = 'swipe-bg-right'; swR.innerHTML = `<i class="fa-solid fa-${recPaid ? 'rotate-left' : 'check'} mr-2"></i>${recPaid ? 'Нараховано' : 'Оплачено'}`;
-  card.insertBefore(swL, card.firstChild); card.insertBefore(swR, card.firstChild);
   initSwipe(card, recId);
   card.querySelector('[data-toggle-details]')?.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.click();}});
 
   card.addEventListener('click', (e) => {
     const toggleTarget = e.target.closest('[data-toggle-details]');
     if (toggleTarget) { const panel = card.querySelector('.details-panel'), chevron = card.querySelector('.chevron-icon'); if (panel) { panel.classList.toggle('hidden'); toggleTarget.setAttribute('aria-expanded',String(!panel.classList.contains('hidden'))); if (chevron) chevron.style.transform = panel.classList.contains('hidden') ? 'rotate(0deg)' : 'rotate(180deg)'; } return; }
+    if(e.target.closest('[data-compare]')){
+      import('./history-compare.js').then(m=>m.open(card,rec,records)).catch(()=>showToast('Не вдалося відкрити порівняння','⚠️'));
+      return;
+    }
     const emailButton=e.target.closest('[data-history-mail]');
     if(emailButton){openProviderEmail(emailButton.dataset.historyMail,rec.month,rec.id);return;}
     if(e.target.closest('[data-history-partial]')){
@@ -119,3 +109,8 @@ function createRecordCard(rec) {
   });
   return card;
 }
+
+document.getElementById('searchRecords')?.addEventListener('focus',()=>{
+  const years=[...new Set(records.map(r=>r.month.slice(0,4)))].sort().reverse();
+  $('historyYears').replaceChildren(...years.map(y=>new Option(y,y)));
+});

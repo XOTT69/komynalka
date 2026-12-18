@@ -242,3 +242,77 @@ html.dark { --curve-lift: 0 7px 24px rgb(0 0 0 / .14),inset 0 1px 0 rgb(255 255 
   #tabCalc .meter-comparison strong {animation:meter-reveal .16s ease-out;}
   @keyframes meter-reveal {from{opacity:.4;transform:translateY(-3px)}to{opacity:1;transform:none}}
 }
+
+/* History: filters stay in reach, the selected months share one card. */
+#tabHistory {font-variant-numeric:tabular-nums;}
+#tabHistory .premium-card:has(#searchRecords) .relative {min-width:0;}
+#tabHistory #searchRecords {min-height:48px;background:var(--ui-soft);color:var(--ui-text);font-size:16px;padding-inline:38px 9px;}
+#tabHistory #filterToggleBtn {min-width:48px;min-height:48px;background:var(--brand-light);color:var(--brand);}
+#tabHistory #filterToggleBtn[aria-expanded=true] {background:var(--action-bg);color:var(--action-text);}
+#tabHistory #filterButtons {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;background:var(--ui-soft);border-radius:24px;padding:4px;}
+#tabHistory #filterButtons button {padding:6px 5px;line-height:1.25;min-width:0;overflow-wrap:anywhere;font-size:.84rem;}
+#tabHistory #filterButtons [aria-pressed=true] {background:var(--action-bg);color:var(--action-text);box-shadow:var(--curve-lift);}
+#tabHistory #sortSelect {min-height:44px;background:var(--ui-soft);font-size:1rem;color:var(--ui-text);}
+#tabHistory #historyResults {border-radius:24px;box-shadow:var(--curve-lift);padding:14px;}
+#historyResults dl>div {padding:11px;border-radius:16px;background:var(--ui-soft);min-width:0;}
+#historyResults dl>div:nth-child(2) {background:var(--ui-success-soft);}
+#historyResults #resultPaid {color:var(--ui-success);}
+#historyResults dl>div:last-child {background:var(--brand-light);}
+#tabHistory .history-year-heading {display:flex;gap:12px;margin:22px 3px 8px;}
+#tabHistory .history-year-heading h2 {font-size:1.15rem;letter-spacing:-.02em;color:var(--ui-text);}
+#tabHistory .history-year-heading>div {background:var(--ui-line);height:1px;flex:1;}
+@layer geometry {
+  #tabHistory .swipe-card {border-radius:24px !important;box-shadow:var(--curve-lift) !important;}
+  #tabHistory .record-summary {border-radius:14px !important;}
+  #tabHistory .record-summary .record-amount>span {font-size:clamp(1rem,4.6vw,1.3rem) !important;white-space:normal !important;}
+  #tabHistory .record-tags>span {border-radius:99px !important;font-size:.77rem !important;line-height:1.35 !important;margin:0 !important;}
+  #tabHistory .details-panel .space-y-3>div {font-size:.88rem !important;}
+}
+#tabHistory .swipe-card [data-toggle-details] {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start;
+  padding:5px 0;overflow-wrap:anywhere;
+}
+#tabHistory .record-summary>div:last-child {justify-content:flex-end;gap:7px;min-width:0;}
+#tabHistory .record-summary>div:last-child>.w-8 {flex:none;width:28px;height:28px;color:var(--ui-muted);background:var(--ui-soft);}
+#tabHistory .record-summary h4 {letter-spacing:-.02em;line-height:1.3;}
+#tabHistory .record-summary h4 small {font-weight:500;font-size:.8rem;color:var(--ui-muted);}
+#tabHistory .record-summary .record-balance {font-size:.81rem;}
+.record-tags {display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.record-tags span {background:var(--ui-soft);color:var(--ui-muted);padding:4px 9px;font-weight:600;}
+.record-tags [data-payment=paid] {background:var(--ui-success-soft);color:var(--ui-success);}
+.record-tags [data-payment=partial] {background:var(--ui-warning-soft);color:var(--ui-warning);}
+.record-tags [data-payment=charged] {background:var(--brand-light);color:var(--brand);}
+.record-tags [data-payment]::before {content:"";display:inline-block;width:7px;height:7px;margin-right:5px;background:currentColor;border-radius:50%;vertical-align:1px;}
+#tabHistory .details-panel {cursor:default;overflow-wrap:anywhere;}
+#tabHistory .details-panel .space-y-3>div {gap:10px;flex-wrap:wrap;}
+#tabHistory .details-panel .space-y-3>div>span:last-child {font-variant-numeric:tabular-nums;}
+#tabHistory .details-panel>div:last-child {display:flex;flex-wrap:wrap;gap:8px;}
+#tabHistory .details-panel>div:last-child button {min-height:46px;min-width:44px;}
+#tabHistory .details-panel .rec-pay {min-width:110px;}
+#tabHistory .record-compare {margin-top:12px;}
+.record-compare button {width:100%;min-height:44px;padding:9px 14px;background:var(--brand-light);color:var(--brand);font-size:.88rem;font-weight:650;}
+.record-compare:has(select) {border-radius:20px;background:var(--ui-soft);padding:14px;}
+.record-compare label {display:grid;gap:6px;color:var(--ui-muted);font-size:.86rem;}
+.record-compare select {font-size:16px;width:100%;min-width:0;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-line);min-height:46px;padding:8px 12px;}
+.record-compare [aria-live] {margin:12px 0;}
+.compare-line {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;font-size:.89rem;line-height:1.4;padding:5px 0;}
+.compare-line strong {margin-left:auto;text-align:right;}
+.compare-line[data-tone]:not([data-tone=""]) {padding-block:11px;margin:5px 0;border-block:1px solid var(--ui-line);font-weight:650;}
+.compare-line[data-tone=more] strong {color:var(--ui-warning);}
+.compare-line[data-tone=less] strong {color:var(--ui-success);}
+@media(max-width:530px){
+  #tabHistory #filterButtons {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #historyResults dl {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+  #historyResults dl>div:last-child {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;}
+  #tabHistory .record-summary>div:last-child>.w-8 {width:22px;height:22px;}
+}
+@media(max-width:375px){
+  #tabHistory .swipe-card [data-toggle-details] {grid-template-columns:minmax(0,1fr);}
+  #tabHistory .record-summary>div:last-child {justify-content:space-between;}
+  #tabHistory .record-amount {text-align:left;}
+  #tabHistory .details-panel>div:last-child .rec-pay {flex-basis:100%;}
+}
+@media(prefers-reduced-motion:no-preference){
+  #tabHistory .details-panel:not(.hidden) {animation:history-reveal .18s ease-out;}
+  @keyframes history-reveal {from {opacity:.45;transform:translateY(-3px)}to {opacity:1;transform:none}}
+}
