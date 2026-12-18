@@ -15,7 +15,7 @@ async function extract(path,hash,files){
    }catch(e){if(i===2)throw e;}
  }
  const digest=createHash('sha256').update(data).digest('hex');
- if(hash&&digest!==hash)throw Error('Unexpected OCR archive '+path);
+ if(digest!==hash)throw Error('Unexpected OCR archive '+path);
  console.log('OCR archive',path,digest);
  for(const [source,dest] of Object.entries(files)){
    const content=execFileSync('tar',['-xzOf','-','package/'+source],{input:data,maxBuffer:16000000});
@@ -28,5 +28,5 @@ await Promise.all([
    'dist/tesseract.min.js.LICENSE.txt':'tesseract.min.js.LICENSE.txt','dist/worker.min.js.LICENSE.txt':'worker.min.js.LICENSE.txt'}),
  extract('tesseract.js-core/-/tesseract.js-core-6.1.2.tgz','1b5863e7d912de9fc639222a38ede7876b2344565f8ad8d9527b242b0d793e24',{
    'tesseract-core-lstm.wasm.js':'core.js','LICENSE':'core-license.txt'}),
- extract('@tesseract.js-data/ukr/-/ukr-1.0.0.tgz','',{'4.0.0_best_int/ukr.traineddata.gz':'ukr.traineddata.gz'})
+ extract('@tesseract.js-data/ukr/-/ukr-1.0.0.tgz','24c581d5f035936978193a8a4f832b1e0398fabd1f03bba157ff61796fa1bb3f',{'4.0.0_best_int/ukr.traineddata.gz':'ukr.traineddata.gz'})
 ]);

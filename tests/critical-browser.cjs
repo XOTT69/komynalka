@@ -46,7 +46,11 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
      });
      await page.locator('#rcFile').setInputFiles({name:'bill.png',mimeType:'image/png',buffer:Buffer.from(imageData,'base64')});
      await page.waitForFunction(()=>document.querySelector('#rcText').value||document.querySelector('#rcStatus').textContent.includes('Не вдалося'),null,{timeout:95000});
-     assert.match(await page.locator('#rcText').inputValue(),/1234/);
+     const extracted=await page.locator('#rcText').inputValue();
+     assert.equal(await page.locator('#rcAmount').inputValue(),'1234,56',extracted);
+     assert.equal(await page.locator('#rcPeriod').inputValue(),'2026-12',extracted);
+     assert.match(await page.locator('#rcProvider').inputValue(),/Водоканал/i,extracted);
+     assert.equal(await note.inputValue(),oldNote);
    }
    await page.locator('#rcText').fill('Постачальник: Водоканал\nПеріод: '+period+'\nДо сплати: 1234,56 грн');
    await page.locator('#rcParse').click();
