@@ -46,3 +46,17 @@ test('payment archive searches beyond the first page, preserves cents and omits 
  assert.equal(paymentMatches(index,'full','')[0].amount,2000);
  assert.equal(paymentMatches(index,'ref','').length,1);
 });
+
+test('report filters by billed month, sums all pages and quotes CSV references',async()=>{
+ const {paymentIndex,paymentReport,paymentCSV}=await import('../history-compare.js');
+ const rows=Array.from({length:27},()=>({...bill('2026-01',1.23),paidAmount:1.01,paymentReference:'=A1;"x"',paymentDate:'2026-02-02'}));
+ rows.push({...bill('2026-02',20),paidAmount:20});
+ const index=paymentIndex(rows,r=>r.paidAmount);
+ const report=paymentReport(index,'part','A1','2026-01','2026-01');
+ assert.deepEqual([report.rows.length,report.paid,report.total,report.due],[27,2727,3321,594]);
+ const csv=paymentCSV(report);
+ assert.ok(csv.includes(`"'=A1;""x"""`));
+ assert.ok(csv.includes('"Разом";"";"33,21";"27,27";"5,94"'));
+ assert.equal(paymentReport(index,'all','','2026-02','2026-01').invalid,true);
+ assert.equal(paymentReport(index,'full','','','').paid,2000);
+});

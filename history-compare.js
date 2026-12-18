@@ -74,7 +74,7 @@ export function paymentIndex(rows,paid){
     const date=iso.split('-').reverse().join('.');
     const month=period(r.month);
     const terms=[reference,iso,date,r.month,month,money(amount)].map(normalize);
-    return {amount,total,reference,date,month,terms,sort:iso||r.month+'-00'};
+    return {period:r.month,amount,total,reference,date,month,terms,sort:iso||r.month+'-00'};
   }).filter(r=>r.amount>0).sort((a,b)=>b.sort.localeCompare(a.sort));
 }
 export function paymentMatches(index,mode,query){
@@ -82,17 +82,56 @@ export function paymentMatches(index,mode,query){
   return index.filter(r=>(mode==='all'||(mode==='ref'?!!r.reference:mode==='part'?r.amount<r.total:r.amount>=r.total))
     &&r.terms.some(t=>t.includes(term)));
 }
+export function paymentReport(index,mode,query,from,to){
+  const invalid=Boolean(from&&to&&from>to);
+  const rows=paymentMatches(index,mode,query).filter(r=>(!from||r.period>=from)&&(!to||r.period<=to));
+  const paid=rows.reduce((s,r)=>s+r.amount,0),total=rows.reduce((s,r)=>s+r.total,0);
+  return {rows,invalid,paid,total,due:total-paid};
+}
+export function paymentCSV({rows,total,paid,due}){
+  const decimal=n=>(n/100).toFixed(2).replace('.',',');
+  const lines=[['Місяць рахунку','Дата оплати','Нараховано (грн)','Сплачено (грн)','Залишок (грн)','Квитанція або операція']];
+  for(const r of rows){
+    const ref=/^\s*[=+@-]/.test(r.reference)?"'"+r.reference:r.reference;
+    lines.push([r.period,r.date,decimal(r.total),decimal(r.amount),decimal(r.total-r.amount),ref]);
+  }
+  lines.push(['Разом','',decimal(total),decimal(paid),decimal(due),'']);
+  return '\uFEFF'+lines.map(line=>line.map(value=>'"'+value.replace(/"/g,'""')+'"').join(';')).join('\r\n')+'\r\n';
+}
 export function payments(){
   const dialog=$('paymentsView'),input=$('paymentQuery'),list=$('paymentRows'),more=$('morePayments');
   if(dialog.open||!$('tabHistory').classList.contains('tab-active'))return;
   const index=paymentIndex(records,getPaidAmount);
   let mode='all',limit=24;
   const modes=$('paymentModes');
+  const from=$('paymentFrom'),to=$('paymentTo'),report=$('paymentReport'),csv=$('paymentCSV'),clear=$('paymentClear');
+  const months=[...new Set(index.map(r=>r.period))].sort();
+  for(const selector of [from,to]){
+    selector.replaceChildren(new Option('Усі',''),...months.map(m=>new Option(m.split('-').reverse().join('.'),m)));
+  }
+  const selected=()=>paymentReport(index,mode,input.value,from.value,to.value);
+  from.onchange=to.onchange=()=>{limit=24;draw();};
+  clear.onclick=()=>{from.value=to.value='';limit=24;draw();};
+  csv.onclick=()=>{
+    const data=selected();
+    if(data.rows.length)downloadBlob(paymentCSV(data),'komunalka-payments.csv','text/csv;charset=utf-8;');
+  };
   function draw(){
-    const rows=paymentMatches(index,mode,input.value);
+    const {rows,paid,total,due,invalid}=selected();
     for(const button of modes.children)button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
-    $('paymentCount').textContent=rows.length?'Записів: '+rows.length+' · Сплачено '+money(rows.reduce((sum,r)=>sum+r.amount,0)):
-      index.length?'Збігів немає. Змініть запит або фільтр.':'Для цієї адреси ще немає збережених оплат.';
+    const message=invalid?'Початковий місяць має бути не пізніше кінцевого.':
+      index.length?'Збігів немає. Змініть запит, період або фільтр.':'Для цієї адреси ще немає збережених оплат.';
+    $('paymentCount').textContent=rows.length?'Записів: '+rows.length+' · Сплачено '+money(paid):message;
+    report.querySelector('summary').textContent=from.value||to.value?'Звіт · '+(from.value||months[0])+' – '+(to.value||months.at(-1)):'Звіт за період';
+    csv.disabled=!rows.length;
+    const totals=$('paymentTotals');
+    totals.replaceChildren();
+    if(rows.length){
+      for(const [label,value] of [['Нараховано',total],['Сплачено',paid],['Залишок',due]]){
+        const term=document.createElement('dt'),sum=document.createElement('dd');
+        term.textContent=label;sum.textContent=money(value);totals.append(term,sum);
+      }
+    }
     list.replaceChildren();
     for(const r of rows.slice(0,limit)){
       const card=document.createElement('details'),summary=document.createElement('summary');
@@ -117,6 +156,9 @@ export function payments(){
   observer.observe($('recordsList'),{childList:true});
   dialog.onclose=()=>{
     observer.disconnect();input.value='';list.replaceChildren();$('paymentCount').textContent='';
+    report.open=false;report.querySelector('summary').textContent='Звіт за період';
+    from.replaceChildren();to.replaceChildren();$('paymentTotals').replaceChildren();
+    csv.onclick=clear.onclick=from.onchange=to.onchange=null;
     input.oninput=modes.onclick=more.onclick=dialog.onclose=null;
   };
   draw();dialog.showModal();dialog.scrollTop=0;
