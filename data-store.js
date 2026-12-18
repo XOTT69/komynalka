@@ -61,29 +61,34 @@
       const raw = JSON.stringify(state);
       storage.setItem(key, raw);
       if (storage.getItem(key) !== raw) throw new Error('LOCAL_WRITE_FAILED');
-      return copy(state);
+      return JSON.parse(raw);
     }
     function mutation() { return {id:global.KomunalkaSyncQueue.createId(), queuedAt:Date.now()}; }
-    function initialize(remote, revision = null) {
+    function stale(state,sent){
+      return sent && (!state?.pending || state.conflict || state.revision!==sent.revision);
+    }
+    function initialize(remote, revision = null, sent) {
       const state = read();
-      if (!state) return write({schemaVersion:1,owner,local:copy(remote),base:copy(remote),revision,pending:null,updatedAt:Date.now()});
+      if(stale(state,sent))return state;
+      if (!state) return write({schemaVersion:1,owner,local:remote,base:remote,revision,pending:null,updatedAt:Date.now()});
       if (state.pending || state.conflict) {
         const result = merge(state.base, state.local, remote);
-        if (result.conflicts.length) return write({...state,conflict:{remote:copy(remote),revision,paths:result.conflicts}});
-        return write({...state,local:result.value,base:copy(remote),revision,conflict:null,pending:equal(result.value,remote)?null:mutation()});
+        if (result.conflicts.length) return write({...state,conflict:{remote,revision,paths:result.conflicts}});
+        return write({...state,local:result.value,base:remote,revision,conflict:null,pending:equal(result.value,remote)?null:mutation()});
       }
-      return write({...state,local:copy(remote),base:copy(remote),revision,conflict:null,pending:null});
+      return write({...state,local:remote,base:remote,revision,conflict:null,pending:null});
     }
     function stage(local) {
       const state = read();
       if (!state) throw new Error('ACCOUNT_NOT_LOADED');
       if (equal(state.local,local)) return state;
-      return write({...state,local:copy(local),pending:mutation(),updatedAt:Date.now()});
+      return write({...state,local,pending:mutation(),updatedAt:Date.now()});
     }
-    function acknowledge(id, sent, revision) {
+    function acknowledge(id, sent, revision, request) {
       const state = read();
+      if(stale(state,request))return state;
       if (!state) throw new Error('ACCOUNT_NOT_LOADED');
-      return write({...state,base:copy(sent),revision,conflict:null,pending:state.pending?.id===id?null:state.pending});
+      return write({...state,base:sent,revision,conflict:null,pending:state.pending?.id===id?null:state.pending});
     }
     function resolve(choice) {
       const state = read();
@@ -95,7 +100,7 @@
     }
     function saveBackup(name, value) {
       const backupKey=`${key}:backup:${name}`;
-      const raw=JSON.stringify({owner,savedAt:Date.now(),value:copy(value)});
+      const raw=JSON.stringify({owner,savedAt:Date.now(),value});
       storage.setItem(backupKey,raw);
       if(storage.getItem(backupKey)!==raw)throw new Error('BACKUP_FAILED');
       return true;

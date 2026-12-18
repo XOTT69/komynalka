@@ -1,8 +1,3 @@
-/*
- * Small, dependency-free persistence layer for cloud synchronization.
- * The Worker receives a complete account snapshot, so retaining the newest
- * snapshot is safer than replaying a long list of stale mutations.
- */
 (function initKomunalkaSyncQueue(global) {
   'use strict';
 
@@ -60,10 +55,17 @@
           if (!state?.pending || state.conflict) return state;
           changed('syncing');
           const result = await send(state);
-          if (result.conflict) { if(++conflicts>4)throw new Error('CONFLICT_RETRY_REQUIRED'); const next=store.initialize(result.remote,result.revision);changed(next.conflict?'conflict':'pending');if(next.conflict)return next;continue; }
-          if (!result.success || result.protected) throw new Error(result.error || 'SAVE_NOT_CONFIRMED');
-          const next = store.acknowledge(state.pending.id,state.local,result.revision ?? null);
-          changed(next.pending?'pending':'synced');
+          let next;
+          if (result.conflict) {
+            if(++conflicts>4)throw new Error('CONFLICT_RETRY_REQUIRED');
+            next=store.initialize(result.remote,result.revision,state);
+          } else {
+            if (!result.success || result.protected) throw new Error(result.error || 'SAVE_NOT_CONFIRMED');
+            next=store.acknowledge(state.pending.id,state.local,result.revision ?? null,state);
+          }
+          if(!next)throw new Error('ACCOUNT_NOT_LOADED');
+          changed(next.conflict?'conflict':next.pending?'pending':'synced');
+          if(next.conflict)return next;
         }
       })().finally(() => { running = null; });
       return running;
