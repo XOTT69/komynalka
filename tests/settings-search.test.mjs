@@ -27,3 +27,30 @@ test('settings search handles keywords, keyboard and clearing without changing h
    assert.equal(d.querySelectorAll('[data-no-match]').length,0);
  }finally{w.close();}
 });
+
+test('device appearance survives reload, hides only selected tools and resets independently of theme',async()=>{
+ const {appearance}=await import('../settings-search.js');
+ const mount=()=>new JSDOM(source,{url:'https://example.org'}).window;
+ const a=mount(),b=mount();
+ try{
+   a.localStorage.setItem('themeMode','dark');
+   appearance(a.document);
+   const click=(w,selector)=>w.document.querySelector(selector).click();
+   click(a,'[data-option="sea"]');click(a,'[data-option="flat"]');
+   click(a,'#toolChoices input');click(a,'#listTools');click(a,'#quietUI');
+   for(const key of Object.keys(a.localStorage))b.localStorage.setItem(key,a.localStorage.getItem(key));
+   appearance(b.document);
+   const doc=b.document;
+   assert.equal(doc.documentElement.dataset.accent,'sea');
+   assert.equal(doc.documentElement.dataset.cards,'flat');
+   assert.ok(doc.documentElement.classList.contains('quiet-ui'));
+   assert.equal(doc.querySelectorAll('.home-tools.tool-list button[hidden]').length,1);
+   for(const box of doc.querySelectorAll('#toolChoices input:checked'))box.click();
+   assert.ok(doc.querySelector('.home-tools').hidden);
+   click(b,'#resetLook');
+   assert.equal(doc.querySelectorAll('.home-tools button:not([hidden])').length,4);
+   assert.ok(!doc.querySelector('.home-tools').hidden);
+   assert.equal(b.localStorage.length,1);
+   assert.equal(b.localStorage.getItem('themeMode'),'dark');
+ }finally{a.close();b.close();}
+});
