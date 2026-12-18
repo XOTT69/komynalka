@@ -688,3 +688,9 @@ html[data-accent]:not([data-accent=blue]) {--action-bg:var(--brand);--action-hov
 #inboxDialog #inboxFeed .inboxHead,#inboxDialog label {flex-wrap:wrap;}
 #inboxDialog #inboxFeed .inboxHead button {flex:1 1 7rem;}
 #inboxDialog #inboxDay {max-width:100%;font-size:max(16px,1rem);}
+@layer geometry {
+  html.quiet-ui :is(#analyticsChartCanvas,#onboardingFields) {transition:none!important;animation:none!important;}
+  @media (prefers-reduced-motion:reduce) {
+    :is(#analyticsChartCanvas,#onboardingFields) {transition:none!important;animation:none!important;}
+  }
+}

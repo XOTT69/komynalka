@@ -118,10 +118,10 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
  await audit('custom-overview');
  await p.locator('#btnTabAnalytics').click();
  await p.locator('#analyticsPlotButtons button').first().waitFor();
- assert.equal(await p.evaluate(()=>{
+ assert.deepEqual(await p.evaluate(()=>{
    document.querySelector('#trendRange [data-months="3"]').click();
-   return document.querySelector('#analyticsChartCanvas').getAnimations().length;
- }),0);
+   return document.querySelector('#analyticsChartCanvas').getAnimations().map(a=>[a.constructor.name,a.transitionProperty,a.effect.getTiming().duration]);
+ }),[]);
  await p.locator('#trendRange [data-months="6"]').click();
  await p.locator('#btnTabSettings').click();
  await p.locator('[data-settings-open=account]').click();
