@@ -8,7 +8,21 @@ const periodEntries=()=>[...records].filter(record=>/^\d{4}-(0[1-9]|1[0-2])$/.te
   .sort((a,b)=>b.month.localeCompare(a.month));
 let viewOwner='', selectedId='', baseId='', chartId='';
 let monthEntries=[];
-let chartState, rangeMonths=6, plotted=[];
+let chartState, rangeMonths=6, plotted=[],metric='total';
+const metrics={total:'Нараховано',paid:'Сплачено',due:'Залишок'};
+function metricValue(r){
+  const cents=Math.round(Number(r.total)*100),paid=Math.round(getPaidAmount(r)*100);
+  return (metric==='paid'?paid:metric==='due'?Math.max(0,cents-paid):cents)/100;
+}
+function pointLabel(r){
+  return periodLabel(r)+' · '+metrics[metric].toLowerCase()+' '+fmt.format(metricValue(r))+' ₴';
+}
+$('trendStats').onclick=e=>{
+  const button=e.target.closest('button[data-metric]');
+  if(!button||!chartState||viewOwner!==ownerKey())return;
+  metric=button.dataset.metric;
+  renderMonthChart(chartState);
+};
 function monthIndex(month){
   const [year,number]=month.split('-').map(Number);
   return year*12+number-1;
@@ -36,21 +50,43 @@ function rangeSummary(){
   }
   const parts=[['Електроенергія','electroCost'],['Холодна вода','waterCost'],
     ['Гаряча вода','hotWaterCost'],['Газ','gasCost'],['Інші послуги','customCost']]
-    .map(([name,key])=>[name,sum(r=>r[key])]).filter(([,value])=>value>0);
+    .map(([name,key],i)=>[name,sum(r=>r[key]),i]).filter(([,value])=>value>0);
   const rest=total-parts.reduce((s,[,v])=>s+v,0);
   if(rest>0)parts.push(['Без розподілу',rest]);
   $('trendBreakdown').hidden=total<=0||rest<0;
-  $('trendServices').replaceChildren(...parts.sort((a,b)=>b[1]-a[1]).map(([name,value])=>{
-    const li=document.createElement('li'),label=document.createElement('span');
-    const cost=document.createElement('strong'),bar=document.createElement('progress');
-    label.textContent=name;
-    cost.textContent=money(value);
-    bar.max=Math.max(1,total);
-    bar.value=value;
-    bar.setAttribute('aria-label',name+' · частка нарахувань');
-    li.append(label,cost,bar);
-    return li;
-  }));
+  const ring=$('serviceRing'),list=$('trendServices');
+  list.replaceChildren();
+  ring.style.backgroundImage='';
+  ring.querySelector('b').textContent=ring.querySelector('span').textContent='';
+  if(total>0&&rest>=0){
+    const segments=[];
+    let offset=0;
+    const share=n=>(100*n/total).toLocaleString('uk-UA',{maximumFractionDigits:1})+'%';
+    const highlight=i=>{
+      const [name,value,shade=5]=parts[i];
+      ring.style.setProperty('--segment','var(--slice-'+shade+')');
+      ring.querySelector('b').textContent=share(value);
+      ring.querySelector('span').textContent=name;
+      Array.from(list.children).forEach((li,k)=>li.firstChild.setAttribute('aria-pressed',String(i===k)));
+    };
+    parts.sort((a,b)=>b[1]-a[1]).forEach(([name,value,shade=5],i)=>{
+      const color='var(--slice-'+shade+')';
+      segments.push(color+' '+100*offset/total+'% '+100*(offset+value)/total+'%');
+      offset+=value;
+      const li=document.createElement('li'),button=document.createElement('button');
+      li.style.setProperty('--segment',color);
+      button.type='button';
+      button.innerHTML='<span></span><strong></strong><progress aria-hidden="true"></progress>';
+      button.querySelector('span').textContent=name+' · '+share(value);
+      button.querySelector('strong').textContent=money(value);
+      const bar=button.querySelector('progress');
+      bar.max=total;bar.value=value;
+      button.onclick=()=>highlight(i);
+      li.append(button);list.append(li);
+    });
+    ring.style.backgroundImage='conic-gradient('+segments.join(',')+')';
+    highlight(0);
+  }
   return valid;
 }
 $('trendRange').addEventListener('click',event=>{
@@ -236,12 +272,16 @@ function renderPeriods(){
 function applyChartSelection(record){
   chartId=record?String(record.id):'';
   $('analyticsMonthDetail').hidden=!record;
-  $('analyticsMonthTotal').textContent=record?periodLabel(record)+' · '+fmt.format(record.total)+' ₴':'';
+  $('analyticsMonthTotal').textContent=record?pointLabel(record):'';
   for(const button of $('analyticsPlotButtons').children)button.setAttribute('aria-pressed',String(button.dataset.recordId===chartId));
   if(chartState)renderAnalyticsChart(...chartState);
 }
 function renderMonthChart(state){
   chartState=state;
+  for(const b of $('trendStats').children)b.setAttribute('aria-pressed',String(b.dataset.metric===metric));
+  $('analyticsChartCanvas').setAttribute('aria-label',metrics[metric]+' за місяцями'+(metric==='total'&&state[1]?'. Пунктир показує тренд.':''));
+  const canvas=$('analyticsChartCanvas');
+  if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)canvas.animate?.([{opacity:.5,transform:'scaleY(.94)'},{opacity:1,transform:'scaleY(1)'}],{duration:240,easing:'ease-out'});
   plotted=rangeSummary();
   for(const button of $('trendRange').children)button.setAttribute('aria-pressed',String(Number(button.dataset.months)===rangeMonths));
   const buttons=$('analyticsPlotButtons');
@@ -249,7 +289,7 @@ function renderMonthChart(state){
     const button=document.createElement('button');
     button.type='button';
     button.dataset.recordId=String(record.id);
-    button.setAttribute('aria-label',periodLabel(record)+' · '+fmt.format(record.total)+' ₴');
+    button.setAttribute('aria-label',pointLabel(record));
     button.addEventListener('click',()=>{
       selectedId=String(record.id);baseId='';
       renderPeriods();
@@ -419,7 +459,7 @@ function openPlan(){
 function renderAnalytics(comparisonPair) {
   drawPlan();
   const owner=ownerKey();
-  if(owner!==viewOwner){reduction=10;excluded.clear();choicePeriod='';viewOwner=owner;selectedId=baseId=chartId='';rangeMonths=6;}
+  if(owner!==viewOwner){reduction=10;excluded.clear();choicePeriod='';viewOwner=owner;selectedId=baseId=chartId='';rangeMonths=6;metric='total';}
   monthEntries=periodEntries();
   if(comparisonPair&&entry(comparisonPair.current)&&entry(comparisonPair.previous)){
     selectedId=comparisonPair.current;
@@ -437,6 +477,13 @@ function renderAnalytics(comparisonPair) {
   $('forecastPeriod').textContent = nextDate.toLocaleDateString('uk-UA',{month:'long',year:'numeric'});
   $('forecastValue').hidden = !prediction;
   $('forecastValue').textContent = prediction ? `≈ ${Math.round(prediction.predicted).toLocaleString('uk-UA')} ₴` : '';
+  const delta=$('forecastDelta'),last=monthEntries.find(r=>r.month<nextMonth);
+  delta.hidden=true;delta.textContent='';
+  if(prediction&&last&&monthEntries.filter(r=>r.month===last.month).length===1&&Number.isFinite(last.total)){
+    const difference=Math.round(prediction.predicted*100)-Math.round(last.total*100);
+    delta.hidden=false;
+    delta.textContent=(difference?signed(difference):'Без змін')+' проти останнього рахунку · '+nameMonth(last.month);
+  }
   $('forecastConfidence').textContent = prediction
     ? `Оцінка за ${prediction.sampleMonths} міс. історії`
     : 'Для прогнозу потрібно щонайменше 3 місяці з одним записом за кожен місяць.';
@@ -520,7 +567,7 @@ function renderAnalyticsChart(curMonth, prediction, nextDate) {
   const chartW = width - padding.left - padding.right;
   const chartH = height - padding.top - padding.bottom;
 
-  const values = visible.map(r => r.total);
+  const values = visible.map(metricValue);
   const maxVal = Math.max(...values, 1);
   const barWidth = chartW / visible.length;
   const barPad = Math.max(barWidth * 0.15,(barWidth-62)/2);
@@ -539,27 +586,29 @@ function renderAnalyticsChart(curMonth, prediction, nextDate) {
 
   // Стовпчики
   visible.forEach((r, i) => {
-    const barH = Math.max(2, (r.total / maxVal) * chartH);
+    const barH = Math.max(2, (values[i] / maxVal) * chartH);
     const x = padding.left + i * barWidth + barPad;
     const y = padding.top + chartH - barH;
     const w = barWidth - barPad * 2;
-    const color = theme.getPropertyValue(String(r.id)===chartId?'--brand':'--product-mint').trim();
+    const color=theme.getPropertyValue(metric==='paid'?'--ui-success':metric==='due'?'--ui-warning':'--brand').trim();
+    ctx.globalAlpha=String(r.id)===chartId?1:.38;
 
     ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(x, y, w, barH, 4) : ctx.rect(x, y, w, barH);
+    ctx.roundRect ? ctx.roundRect(x, y, w, barH, Math.min(9,barH/2,w/2)) : ctx.rect(x, y, w, barH);
     ctx.fillStyle = color;
     ctx.fill();
 
+    ctx.globalAlpha=1;
     // Мітка місяця
     ctx.fillStyle = theme.getPropertyValue('--ui-muted').trim();
     ctx.font = 'bold 11px system-ui';
     ctx.textAlign = 'center';
-    const valueLabel = Math.round(r.total).toLocaleString('uk-UA');
+    const valueLabel = Math.round(values[i]).toLocaleString('uk-UA');
     if(ctx.measureText(valueLabel).width < barWidth-4)ctx.fillText(valueLabel,x+w/2,y-5);
     ctx.fillText(r.month.slice(5)+'.'+r.month.slice(2,4), x + w / 2, height - 8);
   });
 
-  if (!prediction || visible.length<2) return;
+  if (metric!=='total'||!prediction || visible.length<2) return;
   ctx.strokeStyle = theme.getPropertyValue('--brand').trim();
   ctx.lineWidth = 2;
   ctx.setLineDash([5, 3]);

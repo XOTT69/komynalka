@@ -1,10 +1,18 @@
+const checkText=require('./text-bounds.cjs'),overflow=[];
 const {chromium}=require(process.env.KOMUNALKA_PLAYWRIGHT_MODULE || 'playwright');
 const fs=require('node:fs'),assert=require('node:assert/strict');
 (async()=>{fs.mkdirSync('test-results',{recursive:true});const browser=await chromium.launch({executablePath:process.env.KOMUNALKA_BROWSER_EXECUTABLE || undefined,headless:true});const results=[];
-try{for(const [width,theme] of [[320,'light'],[390,'light'],[390,'dark'],[768,'light'],[1440,'light'],[1440,'dark']]){
+try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'dark'],[768,'light'],[768,'dark'],[1440,'light'],[1440,'dark']]){
  const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:1,colorScheme:theme});const p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copied=text;}}}));
  await p.goto(process.env.KOMUNALKA_TEST_URL||'http://127.0.0.1:4174/',{waitUntil:'domcontentloaded'});await p.locator('#monthlyTasksList .month-task').first().waitFor();await p.locator('#splashScreen').waitFor({state:'hidden'});await p.waitForTimeout(350);
+ const audit=async name=>{await p.waitForTimeout(230);await checkText(p,name+' '+theme,overflow);};
+ await audit('overview');
+ await p.evaluate(()=>{for(const [id,value] of [['currentAddressDisplay','Житловий комплекс «Південний» · квартира 1234567890'],['dashBalance','12 345 678,99 ₴'],['dashCurrentMonth','12 345 678,99 ₴']]){
+   const e=document.getElementById(id);e.dataset.previous=e.textContent;e.textContent=value;
+ }});
+ await audit('long-address');
+ await p.evaluate(()=>document.querySelectorAll('[data-previous]').forEach(e=>{e.textContent=e.dataset.previous;delete e.dataset.previous;}));
  const nav=await p.locator('#bottomNav').boundingBox();if(width<1000){assert.ok(Math.abs(nav.y+nav.height-844)<2);const scroll=await p.locator('#swipeContainer').boundingBox();assert.ok(scroll.y+scroll.height<=nav.y+1,'Bottom navigation overlaps the scrolling area');}else assert.equal(nav.x,0);
  await p.locator('#swipeContainer').evaluate(e=>e.scrollTop=e.scrollHeight);assert.deepEqual(await p.locator('#bottomNav').boundingBox(),nav);
  await p.locator('#swipeContainer').evaluate(e=>e.scrollTop=0);if(width===390||width===1440)await p.screenshot({path:`test-results/overview-${width}-${theme}.png`});
@@ -16,6 +24,7 @@ try{for(const [width,theme] of [[320,'light'],[390,'light'],[390,'dark'],[768,'l
  }
  await p.locator('#btnTabCalc').click();await p.waitForTimeout(350);
  assert.ok(await p.locator('#entryJump').isVisible());
+ await audit('meters');
  const bounds=await p.locator('#utilityForm input[type=number]:visible').evaluateAll(els=>els.map(e=>({id:e.id,x:e.getBoundingClientRect().x,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width})));
  assert.ok(bounds.every(b=>b.width>=55&&b.x>=0&&b.right<=width+1),JSON.stringify({width,bounds}));
  if(width===390)await p.screenshot({path:`test-results/entry-${theme}.png`});
@@ -25,11 +34,21 @@ try{for(const [width,theme] of [[320,'light'],[390,'light'],[390,'dark'],[768,'l
  const savedReading=await p.locator('#wCur').inputValue();await p.locator('#collapseCompleted').click();assert.ok(!await p.locator('#wCur').isVisible());await p.locator('#expandReadings').click();assert.equal(await p.locator('#wCur').inputValue(),savedReading);await p.locator('#wCur').press('Enter');assert.equal(await p.evaluate(()=>document.activeElement.id),'dCur');await p.locator('#wCur').fill('1');await p.locator('#paymentStatusInput').selectOption('partial');assert.equal(await p.locator('#entryReviewTotal').textContent(),'—');await p.locator('#wCur').fill(savedReading);
  await p.locator('#entryReviewTitle').scrollIntoViewIfNeeded();assert.ok(await p.locator('#submitFormBtn').isVisible());
  await p.locator('#btnTabSettings').click();await p.waitForTimeout(350);if(width===390)await p.screenshot({path:`test-results/settings-${theme}.png`});
+ await audit('settings');
+ for(const id of ['energy','rent']){
+   await p.locator('#'+id+'Open').click();
+   await p.locator('#'+id+'Dialog').waitFor();
+   if(id==='energy')await p.locator('#energyAdd').click();
+   await audit(id);
+   if(id==='energy')p.once('dialog',d=>d.accept());
+   await p.locator('#'+id+'Close').click();
+ }
  await p.locator('#profileHomes').click();
  const edit=p.locator('.addr-edit').first();
  await edit.click();
  const addressInput=p.locator('#addressName');
  const previous=await addressInput.inputValue();
+ await audit('address-editor');
  await addressInput.fill('  ');
  await p.locator('#addressSubmit').click();
  assert.match(await p.locator('#addressError').textContent(),/назву/);
@@ -40,7 +59,8 @@ try{for(const [width,theme] of [[320,'light'],[390,'light'],[390,'dark'],[768,'l
  await p.locator('#addressCancel').click();
  await p.locator('#closeAddressModalBtn').click();
  await p.locator('#addressModal').waitFor({state:'hidden'});
- for(const name of ['home','account','data','reports']){await p.locator(`[data-settings-open=${name}]`).click();assert.ok(!await p.locator('#tabSettings>.page-heading').isVisible());const fits=await p.locator('#swipeContainer').evaluate(e=>e.scrollWidth<=e.clientWidth+2);assert.ok(fits,`settings overflow ${name} ${width} ${theme}`);if(width===390&&['home','account'].includes(name))await p.screenshot({path:`test-results/${name}-${theme}.png`});await p.locator(`#settings-${name} [data-settings-back]`).click();}await p.locator('[data-settings-open=providers]').click();await p.locator('[data-provider-edit=water]').click();await p.locator('#providerName').fill('Водоканал · демо');await p.locator('#providerAccount').fill('001239');await p.locator('#providerWebsite').fill('javascript:alert(1)');await p.locator('#providerSave').click();assert.match(await p.locator('#providerError').textContent(),/https/);await p.locator('#providerWebsite').fill('example.org/cabinet');await p.locator('#providerContact').fill('Контакт із квитанції');await p.locator('#providerSave').click();await p.locator('#providerDialog').waitFor({state:'hidden'});assert.match(await p.locator('#providersList').textContent(),/001239/);assert.equal(await p.locator('#providersList a').first().getAttribute('href'),'https://example.org/cabinet');await p.locator('[data-provider-copy=account][data-provider-id=water]').click();assert.equal(await p.evaluate(()=>window.__copied),'001239');await p.locator('[data-provider-copy=readings][data-provider-id=water]').click();assert.match(await p.evaluate(()=>window.__copied),/Вода: .* м³/);const current=await p.locator('#providerMonth').inputValue();await p.locator('#providerMonth').fill('2099-01');assert.ok(await p.locator('[data-provider-copy=readings][data-provider-id=water]').isDisabled());await p.locator('#providerMonth').fill(current);await p.locator('#swipeContainer').evaluate(e=>e.scrollTop=0);if(width===390)await p.screenshot({path:`test-results/providers-${theme}.png`});assert.ok(await p.locator('#swipeContainer').evaluate(e=>e.scrollWidth<=e.clientWidth+2));if(width===390&&theme==='light'){await p.evaluate(()=>navigator.clipboard.writeText=async()=>{throw new Error('denied')});await p.locator('[data-provider-copy=account][data-provider-id=water]').click();await p.locator('#providerCopyDialog').waitFor({state:'visible'});assert.equal(await p.locator('#providerCopyText').inputValue(),'001239');await p.locator('#providerCopyClose').click();await p.locator('#providerCopyDialog').waitFor({state:'hidden'});}await p.locator('#settings-providers [data-settings-back]').click();await p.locator('[data-settings-open=help]').click();await p.locator('#aiFabBtn').click();await p.locator('#aiChatPanel').waitFor({state:'visible'});assert.ok(!await p.locator('#aiRetryBtn').isVisible());await p.locator('#aiMessagesList .ai-suggestion').first().waitFor();await p.locator('#aiCloseBtn').click();await p.locator('#aiChatPanel').waitFor({state:'hidden'});await p.locator('#settings-help [data-settings-back]').click();await p.locator('[data-settings-open=reminders]').click();assert.ok(!await p.locator('#testPushBtn').isVisible());assert.ok(!await p.locator('#disablePushBtn').isVisible());if(!await p.locator('#prefReminders').isChecked())await p.locator('label[for="prefReminders"]').click();await p.locator('#customRemindersList').scrollIntoViewIfNeeded();
+ for(const name of ['home','account','data','reports']){await p.locator(`[data-settings-open=${name}]`).click();assert.ok(!await p.locator('#tabSettings>.page-heading').isVisible());await audit(name);const fits=await p.locator('#swipeContainer').evaluate(e=>e.scrollWidth<=e.clientWidth+2);assert.ok(fits,`settings overflow ${name} ${width} ${theme}`);if(width===390&&['home','account'].includes(name))await p.screenshot({path:`test-results/${name}-${theme}.png`});await p.locator(`#settings-${name} [data-settings-back]`).click();}await p.locator('[data-settings-open=providers]').click();await audit('providers');await p.locator('[data-provider-edit=water]').click();await p.locator('#providerName').fill('Водоканал · демо');await p.locator('#providerAccount').fill('001239');await p.locator('#providerWebsite').fill('javascript:alert(1)');await p.locator('#providerSave').click();assert.match(await p.locator('#providerError').textContent(),/https/);await p.locator('#providerWebsite').fill('example.org/cabinet');await p.locator('#providerContact').fill('Контакт із квитанції');await p.locator('#providerSave').click();await p.locator('#providerDialog').waitFor({state:'hidden'});assert.match(await p.locator('#providersList').textContent(),/001239/);assert.equal(await p.locator('#providersList a').first().getAttribute('href'),'https://example.org/cabinet');await p.locator('[data-provider-copy=account][data-provider-id=water]').click();assert.equal(await p.evaluate(()=>window.__copied),'001239');await p.locator('[data-provider-copy=readings][data-provider-id=water]').click();assert.match(await p.evaluate(()=>window.__copied),/Вода: .* м³/);const current=await p.locator('#providerMonth').inputValue();await p.locator('#providerMonth').fill('2099-01');assert.ok(await p.locator('[data-provider-copy=readings][data-provider-id=water]').isDisabled());await p.locator('#providerMonth').fill(current);await p.locator('#swipeContainer').evaluate(e=>e.scrollTop=0);if(width===390)await p.screenshot({path:`test-results/providers-${theme}.png`});assert.ok(await p.locator('#swipeContainer').evaluate(e=>e.scrollWidth<=e.clientWidth+2));if(width===390&&theme==='light'){await p.evaluate(()=>navigator.clipboard.writeText=async()=>{throw new Error('denied')});await p.locator('[data-provider-copy=account][data-provider-id=water]').click();await p.locator('#providerCopyDialog').waitFor({state:'visible'});assert.equal(await p.locator('#providerCopyText').inputValue(),'001239');await p.locator('#providerCopyClose').click();await p.locator('#providerCopyDialog').waitFor({state:'hidden'});}await p.locator('#settings-providers [data-settings-back]').click();await p.locator('[data-settings-open=help]').click();await p.locator('#aiFabBtn').click();await p.locator('#aiChatPanel').waitFor({state:'visible'});assert.ok(!await p.locator('#aiRetryBtn').isVisible());await p.locator('#aiMessagesList .ai-suggestion').first().waitFor();await audit('help-chat');await p.locator('#aiCloseBtn').click();await p.locator('#aiChatPanel').waitFor({state:'hidden'});await p.locator('#settings-help [data-settings-back]').click();await p.locator('[data-settings-open=reminders]').click();assert.ok(!await p.locator('#testPushBtn').isVisible());assert.ok(!await p.locator('#disablePushBtn').isVisible());if(!await p.locator('#prefReminders').isChecked())await p.locator('label[for="prefReminders"]').click();await p.locator('#customRemindersList').scrollIntoViewIfNeeded();
+ await audit('reminders');
  const dates=await p.locator('.reminder-period input').evaluateAll(es=>es.map(e=>({x:e.getBoundingClientRect().x,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width})));
  assert.ok(dates.length>0);assert.ok(dates.every(b=>b.width>=55&&b.x>=0&&b.right<=width+1),JSON.stringify({width,dates}));
  await p.locator('#btnTabAnalytics').click();
@@ -53,11 +73,19 @@ try{for(const [width,theme] of [[320,'light'],[390,'light'],[390,'dark'],[768,'l
    const stats=await p.locator('#trendStats').boundingBox();
    assert.ok(stats.x>=0 && stats.x+stats.width<=width+1);
  }
+ for(const metric of ['paid','due','total']){
+   const b=p.locator('[data-metric='+metric+']');await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');
+ }
+ const slice=p.locator('#trendServices button').last();
+ await slice.click();assert.equal(await slice.getAttribute('aria-pressed'),'true');
+ await p.locator('#planMonths summary').click();
+ await audit('analytics');
  await p.locator('#btnTabHistory').click();
  assert.ok(await p.locator('#historyResults').isVisible());
- await p.locator('[data-toggle-details]').first().click();await p.locator('.rec-del').first().click();await p.locator('#recordActionDialog').waitFor({state:'visible'});assert.ok(await p.locator('#recordActionCancel').isVisible());await p.locator('#recordActionCancel').click();await p.locator('#recordActionDialog').waitFor({state:'hidden'});await p.locator('.rec-del').first().click();await p.keyboard.press('Escape');assert.ok(!await p.locator('#recordActionDialog').isVisible());
+ await p.locator('[data-toggle-details]').first().click();await p.locator('[data-compare]').first().click();await p.locator('.record-compare select').waitFor();await audit('history');await p.locator('.rec-del').first().click();await p.locator('#recordActionDialog').waitFor({state:'visible'});await audit('record-action');assert.ok(await p.locator('#recordActionCancel').isVisible());await p.locator('#recordActionCancel').click();await p.locator('#recordActionDialog').waitFor({state:'hidden'});await p.locator('.rec-del').first().click();await p.keyboard.press('Escape');assert.ok(!await p.locator('#recordActionDialog').isVisible());
  if(width===390){
  await p.addStyleTag({content:'html{font-size:32px!important}body{font-size:1rem!important}'});await p.locator('#btnTabDashboard').click();await p.waitForTimeout(350);
+ await audit('200-percent');
  const large=await p.locator('#bottomNav').boundingBox();assert.ok(Math.abs(large.y+large.height-844)<2);
  const buttons=await p.locator('#bottomNav .nav-btn:visible').evaluateAll(es=>es.map(e=>({x:e.getBoundingClientRect().x,right:e.getBoundingClientRect().right})));assert.ok(buttons.every(b=>b.x>=0&&b.right<=width+1));
  const amounts=await p.locator('.summary-split>div').evaluateAll(es=>es.map(e=>({top:e.getBoundingClientRect().top,bottom:e.getBoundingClientRect().bottom})));assert.ok(amounts[0].bottom<=amounts[1].top);
@@ -65,4 +93,4 @@ try{for(const [width,theme] of [[320,'light'],[390,'light'],[390,'dark'],[768,'l
  await p.setViewportSize({width,height:420});await p.waitForTimeout(150);const short=await p.locator('#bottomNav').boundingBox();assert.ok(Math.abs(short.y+short.height-420)<2);
  }
  assert.deepEqual(errors,[]);results.push({width,theme,menuFixed:true,readingsFit:true,reminderDatesFit:true});await context.close();
-}console.log(JSON.stringify(results));}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});
+}console.log(JSON.stringify(results));assert.equal(overflow.length,0,'Text overflow detected. See TEXT_BOUNDS');}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});
