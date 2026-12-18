@@ -158,3 +158,87 @@ html.dark { --curve-lift: 0 7px 24px rgb(0 0 0 / .14),inset 0 1px 0 rgb(255 255 
 }
 #usageReview {scroll-margin-top:14px;}
 #usageTitle:focus-visible {outline:2px solid var(--brand);outline-offset:4px;border-radius:6px;}
+
+/* Meter entry. Keep the amount, icon and reading labels readable at 320px. */
+#tabCalc #blockWater {--meter-ink:#1364b4;--meter-fill:#e5f3ff}
+#tabCalc #blockHotWater {--meter-ink:#b33551;--meter-fill:#ffeaf0}
+#tabCalc #blockElectro {--meter-ink:#895400;--meter-fill:#fff1cd}
+#tabCalc #blockGas {--meter-ink:#ae4815;--meter-fill:#ffecdf}
+.dark #tabCalc #blockWater {--meter-ink:#91cdff;--meter-fill:#183758}
+.dark #tabCalc #blockHotWater {--meter-ink:#ffadc0;--meter-fill:#482634}
+.dark #tabCalc #blockElectro {--meter-ink:#ffd474;--meter-fill:#42361f}
+.dark #tabCalc #blockGas {--meter-ink:#ffb47c;--meter-fill:#462d21}
+@layer geometry {
+  #tabCalc .meter-card {
+    background:linear-gradient(150deg,color-mix(in srgb,var(--meter-fill) 70%,var(--ui-surface)),var(--ui-surface) 50%) !important;
+    border:1px solid color-mix(in srgb,var(--meter-ink) 18%,var(--ui-surface)) !important;
+    padding:clamp(12px,3vw,19px) !important;
+  }
+  #tabCalc .meter-heading .w-11 {
+    display:flex !important;align-items:center;justify-content:center;
+    color:var(--meter-ink) !important;background:var(--meter-fill) !important;
+    border-radius:15px !important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--meter-ink) 12%,transparent) !important;
+  }
+  #tabCalc .meter-readings {
+    border:0 !important;background:transparent !important;padding:0 !important;
+    gap:9px 12px !important;
+  }
+  #tabCalc .meter-readings label {color:var(--ui-muted) !important;font-size:.84rem !important;font-weight:600 !important;}
+  #tabCalc .meter-readings input {
+    padding:9px 5px !important;min-height:58px !important;line-height:1.2;
+    font-size:clamp(1.1rem,4.8vw,1.36rem) !important;font-weight:650 !important;
+    border:1px solid var(--ui-line) !important;color:var(--ui-text) !important;background:var(--ui-soft) !important;
+  }
+  #tabCalc .meter-readings input[id$=Cur] {
+    color:var(--meter-ink) !important;font-weight:750 !important;background:var(--ui-surface) !important;
+    border-color:color-mix(in srgb,var(--meter-ink) 46%,var(--ui-surface)) !important;
+  }
+  #tabCalc .meter-readings input:focus-visible {outline:2px solid var(--meter-ink) !important;outline-offset:2px !important;}
+  #tabCalc .meter-readings input[aria-invalid=true] {
+    border-color:var(--ui-danger) !important;outline-color:var(--ui-danger) !important;background:var(--ui-danger-soft) !important;
+  }
+  #tabCalc .meter-readings>[id$=DiffBadge] {
+    color:var(--meter-ink) !important;position:static !important;transform:none !important;
+    font-size:.88rem !important;font-weight:700 !important;
+  }
+}
+#tabCalc .meter-heading {gap:8px;align-items:center;padding-bottom:0;grid-template-columns:minmax(0,1fr) fit-content(42%) 14px;}
+#tabCalc .meter-heading>div {gap:9px;overflow-wrap:anywhere;}
+#tabCalc .meter-heading .text-xl {text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+#tabCalc .meter-entry-status {justify-self:start;background:var(--ui-soft);border-radius:99px;padding:4px 10px;font-weight:600;}
+#tabCalc .meter-card:has([aria-invalid=true]) .meter-entry-status {background:var(--ui-danger-soft);color:var(--ui-danger);}
+#tabCalc .meter-body {padding-top:14px;}
+#tabCalc .meter-next {color:var(--meter-ink);background:var(--meter-fill);min-height:44px;}
+#tabCalc .meter-replacement-link {color:var(--ui-muted);font-size:.83rem;}
+#tabCalc .meter-comparison {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;
+  padding:11px 13px;margin-top:10px;border-radius:17px;
+  color:var(--ui-muted);background:var(--ui-soft);line-height:1.4;font-size:.84rem;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+#tabCalc .meter-comparison strong {color:var(--ui-text);}
+#tabCalc .meter-comparison[data-tone=more] strong {color:var(--ui-warning);}
+#tabCalc .meter-comparison[data-tone=less] strong {color:var(--ui-success);}
+#tabCalc .meter-comparison[data-tone=error] {background:var(--ui-danger-soft);color:var(--ui-danger);}
+#appScreen #entrySaveDock {
+  border-color:var(--curve-edge);box-shadow:0 -4px 22px rgb(14 32 70 / .08),var(--curve-lift);
+  padding:9px 10px 9px 16px;gap:9px;background:var(--ui-surface);
+}
+#entrySaveDock>div {min-width:0;}
+#entrySaveDock span {font-size:.8rem;line-height:1.35;}
+#entrySaveDock strong {display:block;letter-spacing:-.02em;line-height:1.3;color:var(--ui-text);}
+#entrySaveDock #stickySaveBtn {min-height:48px;line-height:1.2;overflow-wrap:anywhere;padding-inline:12px;}
+@media(max-width:375px){
+  #tabCalc .meter-heading {grid-template-columns:minmax(0,1fr) auto 12px;}
+  #tabCalc .meter-heading>div {grid-column:1/3;}
+  #tabCalc .meter-heading .text-xl {grid-row:2;grid-column:1/3;text-align:left;}
+  #tabCalc .meter-entry-status {grid-row:3;}
+  #tabCalc .meter-readings label {overflow-wrap:anywhere;}
+}
+@media(prefers-reduced-motion:no-preference){
+  #tabCalc .meter-chevron {transition:transform .18s ease;}
+  #tabCalc .meter-readings input {transition:background-color .18s,border-color .18s,box-shadow .18s;}
+  #tabCalc .meter-card .meter-details[open] .meter-body {animation:meter-reveal .2s ease-out;}
+  #tabCalc .meter-comparison strong {animation:meter-reveal .16s ease-out;}
+  @keyframes meter-reveal {from{opacity:.4;transform:translateY(-3px)}to{opacity:1;transform:none}}
+}

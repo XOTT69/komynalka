@@ -33,6 +33,10 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    await page.locator('#onboardingNext').click();
    await page.locator('#onboardingDialog').waitFor({state:'hidden'});
    assert.equal(await page.locator('#wPrev').inputValue(),'267');
+   await page.locator('#blockWaterComparison').waitFor({state:'attached'});
+   assert.ok(await page.locator('#wCur').evaluate(e=>parseFloat(getComputedStyle(e).minHeight)>=58));
+   assert.ok(await page.locator('#blockWater .meter-heading .w-11').isVisible());
+   assert.ok(await page.locator('#blockWater').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
    const note=page.locator('#recordNote'),oldNote=await note.inputValue();
    const period=await page.locator('#monthInput').inputValue(),payment=await page.locator('#paymentStatusInput').inputValue();
    await page.locator('#scanReceipt').click();
@@ -86,6 +90,10 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    await page.locator('#scanConfirm').check();await page.locator('#scanApply').click();
    await page.locator('#scanDialog').waitFor({state:'hidden'});
    assert.equal(await page.locator('#wCur').inputValue(),'280');
+   await page.locator('#wCur').fill('260');
+   await page.locator('#blockWaterComparison[data-tone=error]').waitFor();
+   await page.locator('#wCur').fill('280');
+   await page.locator('#blockWaterComparison[data-tone=error]').waitFor({state:'hidden'});
    await page.locator('#wCur').fill('280');await page.locator('#dPrev').fill('0');await page.locator('#dCur').fill('0');
    await page.locator('#btnTabDashboard').click();
    await page.reload();await page.locator('#appScreen').waitFor({state:'visible'});
