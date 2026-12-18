@@ -64,3 +64,60 @@ export function open(card,current,rows){
   box.replaceChildren(label,result,close);
   draw();picker.focus({preventScroll:true});
 }
+
+const normalize=value=>String(value).toLowerCase().replace(/\s+/g,'').replace(/,/g,'.');
+export function paymentIndex(rows,paid){
+  return rows.filter(valid).map(r=>{
+    const amount=Math.round(paid(r)*100),total=Math.round(Number(r.total)*100);
+    const reference=String(r.paymentReference||'').trim();
+    const iso=/^\d{4}-\d\d-\d\d$/.test(r.paymentDate)?r.paymentDate:'';
+    const date=iso.split('-').reverse().join('.');
+    const month=period(r.month);
+    const terms=[reference,iso,date,r.month,month,money(amount)].map(normalize);
+    return {amount,total,reference,date,month,terms,sort:iso||r.month+'-00'};
+  }).filter(r=>r.amount>0).sort((a,b)=>b.sort.localeCompare(a.sort));
+}
+export function paymentMatches(index,mode,query){
+  const term=normalize(query);
+  return index.filter(r=>(mode==='all'||(mode==='ref'?!!r.reference:mode==='part'?r.amount<r.total:r.amount>=r.total))
+    &&r.terms.some(t=>t.includes(term)));
+}
+export function payments(){
+  const dialog=$('paymentsView'),input=$('paymentQuery'),list=$('paymentRows'),more=$('morePayments');
+  if(dialog.open||!$('tabHistory').classList.contains('tab-active'))return;
+  const index=paymentIndex(records,getPaidAmount);
+  let mode='all',limit=24;
+  const modes=$('paymentModes');
+  function draw(){
+    const rows=paymentMatches(index,mode,input.value);
+    for(const button of modes.children)button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+    $('paymentCount').textContent=rows.length?'Записів: '+rows.length+' · Сплачено '+money(rows.reduce((sum,r)=>sum+r.amount,0)):
+      index.length?'Збігів немає. Змініть запит або фільтр.':'Для цієї адреси ще немає збережених оплат.';
+    list.replaceChildren();
+    for(const r of rows.slice(0,limit)){
+      const card=document.createElement('details'),summary=document.createElement('summary');
+      const line=(parent,tag,text)=>{
+        const el=document.createElement(tag);el.textContent=text;parent.append(el);
+      };
+      card.append(summary);
+      line(summary,'strong',r.month);
+      line(summary,'b',money(r.amount));
+      line(summary,'small',(r.amount<r.total?'Частково':'Сплачено')+' · '+(r.date||'Дата не вказана'));
+      line(card,'p','Нараховано '+money(r.total)+' · Залишок '+money(r.total-r.amount));
+      line(card,'p',r.reference?'Квитанція або операція · '+r.reference:'Номер квитанції не вказано');
+      list.append(card);
+    }
+    more.hidden=rows.length<=limit;
+  }
+  modes.onclick=e=>{if(e.target.dataset.mode){mode=e.target.dataset.mode;limit=24;draw();}};
+  input.oninput=()=>{limit=24;draw();};
+  more.onclick=()=>{const start=limit;limit+=24;draw();list.children[start]?.querySelector('summary').focus();};
+  const observer=new MutationObserver(()=>dialog.close());
+  observer.observe($('tabHistory'),{attributes:true,attributeFilter:['class']});
+  observer.observe($('recordsList'),{childList:true});
+  dialog.onclose=()=>{
+    observer.disconnect();input.value='';list.replaceChildren();$('paymentCount').textContent='';
+    input.oninput=modes.onclick=more.onclick=dialog.onclose=null;
+  };
+  draw();dialog.showModal();dialog.scrollTop=0;
+}

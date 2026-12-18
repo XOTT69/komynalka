@@ -140,6 +140,23 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
  await audit('analytics-large');
  await p.locator('#btnTabHistory').click();
  assert.ok(await p.locator('#historyResults').isVisible());
+ await p.locator('#openPayments').click();
+ await p.locator('#paymentsView').waitFor();
+ const firstPayment=p.locator('#paymentRows summary').first();
+ if(await firstPayment.count()){
+   await firstPayment.click();
+   await firstPayment.evaluate(el=>el.parentElement.lastElementChild.textContent='UA'+'1234567890'.repeat(12));
+ }
+ await audit('payments');
+ await p.locator('#paymentQuery').fill('NO_MATCH_987654321');
+ assert.equal(await p.locator('#paymentRows details').count(),0);
+ await p.locator('#paymentQuery').fill('');
+ for(const mode of ['part','ref','full']){
+   const button=p.locator('#paymentModes [data-mode='+mode+']');
+   await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true');
+ }
+ await p.locator('#paymentsView header button').click();
+ await p.locator('#paymentsView').waitFor({state:'hidden'});
  await p.locator('[data-toggle-details]').first().click();await p.locator('[data-compare]').first().click();await p.locator('.record-compare select').waitFor();await audit('history');await p.locator('.rec-del').first().click();await p.locator('#recordActionDialog').waitFor({state:'visible'});await audit('record-action');assert.ok(await p.locator('#recordActionCancel').isVisible());await p.locator('#recordActionCancel').click();await p.locator('#recordActionDialog').waitFor({state:'hidden'});await p.locator('.rec-del').first().click();await p.keyboard.press('Escape');assert.ok(!await p.locator('#recordActionDialog').isVisible());
  if(width===390){
  await p.addStyleTag({content:'html{font-size:32px!important}body{font-size:1rem!important}'});await p.locator('#btnTabDashboard').click();await p.waitForTimeout(350);

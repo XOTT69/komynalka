@@ -1,6 +1,5 @@
 'use strict';
 
-// The production history card: all persisted text is untrusted.
 function createRecordCard(rec) {
   const card = document.createElement('div');
   const recPaid = isRecordPaid(rec), paymentStatus = getPaymentStatus(rec), paidAmount = getPaidAmount(rec), outstanding = getOutstandingAmount(rec);
@@ -9,7 +8,6 @@ function createRecordCard(rec) {
   const dStr = new Date(rec.month+'-01T12:00:00Z').toLocaleString('uk-UA',{month:'long',timeZone:'UTC'});
   const [rY, rM] = rec.month.split('-');
 
-  // Рахуємо лише активні послуги
   const showW  = (rec._filled?.water    || rec.waterCost > 0);
   const showHW = (rec._filled?.hotWater || rec.hotWaterCost > 0);
   const showE  = (rec._filled?.electro  || rec.electroCost > 0);
@@ -24,7 +22,6 @@ function createRecordCard(rec) {
   const percent=prior.length===1&&prior[0].total>0&&rec.total>0?Math.round((rec.total/prior[0].total-1)*100):0;
   const yoy=percent?`<span>За рік ${percent>0?'+':''}${percent}%</span>`:'';
 
-  // Доля тільки активних
   const costs=[rec.waterCost,rec.hotWaterCost,rec.electroCost,rec.gasCost,rec.customCost].map(n=>Math.max(0,Number(n)||0));
   const activeTotal=costs.reduce((a,b)=>a+b,0);
   const [pW,pHW,pE,pG]=costs.map(n=>activeTotal?n/activeTotal*100:0);
@@ -33,7 +30,6 @@ function createRecordCard(rec) {
   card.dataset.providerRecordMonth=rec.month;
   const mailServices=isGuest?[]:providerMailServices({...currentAddressSnapshot(),records:[rec]},rec.month,rec.id);
 
-  // Перевірка зміни тарифу
   let tariffChangedBadge = '';
   if (rec.tariffSnapshot) {
     const changed = [];
@@ -41,7 +37,7 @@ function createRecordCard(rec) {
     if (showHW && Math.abs((rec.tariffSnapshot.hotWater||0)   - tariffs.hotWater)    > 0.001) changed.push('🌡️');
     if (showE  && Math.abs((rec.tariffSnapshot.electroBase||0)- tariffs.electroBase) > 0.001) changed.push('⚡');
     if (showG  && Math.abs((rec.tariffSnapshot.gas||0)        - tariffs.gas)         > 0.001) changed.push('🔥');
-    if (changed.length) tariffChangedBadge = `<span class="text-[9px] font-bold text-violet-600 bg-violet-50 dark:bg-violet-500/10 px-2 py-0.5 rounded-md ml-1" title="Тариф змінився з часу запису">⚠️ тариф ${changed.join('')}</span>`;
+    if (changed.length) tariffChangedBadge = `<span class="tariff-change" title="Тариф змінився з часу запису">⚠️ тариф ${changed.join('')}</span>`;
   }
 
   card.innerHTML = `
@@ -55,7 +51,7 @@ function createRecordCard(rec) {
       </div>
       <div class="flex items-center gap-3">
         <div class="record-amount"><span class="font-black text-2xl text-slate-900 dark:text-white">${fmt.format(rec.total)} ₴</span><small class="record-balance">${recPaid?'Сплачено':'Залишок '+fmt.format(outstanding)+' ₴'}</small></div>
-        <div class="w-8 h-8 flex items-center justify-center bg-slate-50 dark:bg-white/5 rounded-full text-slate-400"><i class="chevron-icon fa-solid fa-chevron-down transition-transform duration-300"></i></div>
+        <div class="w-8 record-arrow"><i class="chevron-icon fa-solid fa-chevron-down"></i></div>
       </div>
     </div>
   ${mailServices.length?`<div class="history-mail-actions">${mailServices.map(service=>`<button type="button" data-history-mail="${escapeAttr(service.id)}"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Лист · ${escapeHtml(service.label)}</button>`).join('')}</div>`:''}
@@ -113,4 +109,8 @@ function createRecordCard(rec) {
 document.getElementById('searchRecords')?.addEventListener('focus',()=>{
   const years=[...new Set(records.map(r=>r.month.slice(0,4)))].sort().reverse();
   $('historyYears').replaceChildren(...years.map(y=>new Option(y,y)));
+});
+
+document.getElementById('openPayments')?.addEventListener('click',()=>{
+  import('./history-compare.js').then(m=>m.payments()).catch(()=>showToast('Не вдалося відкрити оплати','⚠️'));
 });
