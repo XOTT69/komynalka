@@ -659,6 +659,9 @@ test('history totals cover all matches, respect search and reset without modifyi
     const d=p.w.document,el=id=>d.getElementById(id);
     const amount=id=>Number(el(id).textContent.replace(/[^0-9,]/g,'').replace(',','.'));
     el('btnTabHistory').click();
+    el('searchRecords').focus();
+    assert.deepEqual(Array.from(el('historyYears').options,o=>o.value),['2020']);
+    assert.equal(d.querySelector('.record-tags [data-payment]').dataset.payment,'partial');
     assert.equal(amount('resultTotal'),7595);
     assert.equal(amount('resultPaid'),2500);
     assert.equal(amount('resultDue'),5095);

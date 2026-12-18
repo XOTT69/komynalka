@@ -115,6 +115,17 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    await page.locator('#monthlySummaryCopy').click();await page.locator('#monthlySummaryCopyStatus').filter({hasText:'скопійовано'}).waitFor();
    await page.locator('#monthlySummaryClose').click();
    await page.locator('#btnTabHistory').click();assert.ok(await page.locator('.rec-del').count()>0);
+   const historyCard=page.locator('#recordsList .swipe-card').first();
+   await historyCard.locator('.record-summary').click();
+   await historyCard.locator('[data-compare]').click();
+   await historyCard.locator('.record-compare select').waitFor();
+   assert.ok(await historyCard.locator('.compare-line').count()>=3);
+   assert.ok(await historyCard.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+   await historyCard.locator('.record-compare button').click();
+   await historyCard.locator('.record-summary').click();
+   await page.locator('[data-filter=paid]').click();
+   assert.equal(await page.locator('[data-filter=paid]').getAttribute('aria-pressed'),'true');
+   await page.locator('#resetHistory').click();
    if(width===390){const bounds=await page.locator('#bottomNav').boundingBox();assert.ok(Math.abs(bounds.y+bounds.height-844)<2);}
    assert.ok(await page.locator('#swipeContainer').evaluate(element=>element.scrollWidth<=element.clientWidth+2));
    await fs.mkdir('test-results',{recursive:true});await page.screenshot({path:`test-results/critical-${engine}-${width}.png`});
