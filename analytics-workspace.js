@@ -295,7 +295,7 @@ function renderMonthChart(state){
   for(const b of [...$('trendStats').children,...$('usageMetrics').children])b.setAttribute('aria-pressed',String(b.dataset.metric===metric));
   $('analyticsChartCanvas').setAttribute('aria-label',metrics[metric]+' за місяцями'+(metric==='total'&&state[1]?'. Пунктир показує тренд.':''));
   const canvas=$('analyticsChartCanvas');
-  if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)canvas.animate?.([{opacity:.5,transform:'scaleY(.94)'},{opacity:1,transform:'scaleY(1)'}],{duration:240,easing:'ease-out'});
+  if(!document.documentElement.classList.contains('quiet-ui')&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)canvas.animate?.([{opacity:.5,transform:'scaleY(.94)'},{opacity:1,transform:'scaleY(1)'}],{duration:240,easing:'ease-out'});
   plotted=rangeSummary();
   if(units[metric]&&plotted.length){
     const count=plotted.filter(r=>metricValue(r)!==null).length;

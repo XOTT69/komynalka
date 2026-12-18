@@ -116,6 +116,13 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
  assert.equal(await p.locator('.home-tools.tool-list button:visible').count(),3);
  assert.equal(await p.locator('html.quiet-ui').getAttribute('data-accent'),'iris');
  await audit('custom-overview');
+ await p.locator('#btnTabAnalytics').click();
+ await p.locator('#analyticsPlotButtons button').first().waitFor();
+ assert.equal(await p.evaluate(()=>{
+   document.querySelector('#trendRange [data-months="3"]').click();
+   return document.querySelector('#analyticsChartCanvas').getAnimations().length;
+ }),0);
+ await p.locator('#trendRange [data-months="6"]').click();
  await p.locator('#btnTabSettings').click();
  await p.locator('[data-settings-open=account]').click();
  await look.locator('#resetLook').click();
@@ -170,6 +177,11 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
      assert.match(fs.readFileSync(await download.path(),'utf8'),/Разом/);
    }
    await audit('period-report');
+   if(width===390){
+     const zoom=await p.addStyleTag({content:'html{font-size:32px!important}'});
+     await audit('report-200-percent');
+     await zoom.evaluate(e=>e.remove());
+   }
    await p.locator('#paymentClear').click();
  }
  await p.locator('#paymentReport summary').click();
@@ -232,6 +244,21 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
    assert.equal(await auth.locator('#authPassConfirm').isVisible(),mode==='Register');
    assert.ok(await auth.locator('#authScreen').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
    await checkText(auth,mode+' '+theme,overflow);
+ }
+ const eye=auth.locator('#togglePassBtn');
+ const size=await eye.boundingBox();
+ assert.ok(size.width>=44&&size.height>=44);
+ await auth.locator('#authPass').fill('Example123!');
+ await eye.click();
+ assert.equal(await auth.locator('#authPass').getAttribute('type'),'text');
+ await eye.click();
+ assert.equal(await auth.locator('#authPass').getAttribute('type'),'password');
+ if(width===320||width===390){
+   await auth.emulateMedia({reducedMotion:'reduce'});
+   await auth.addStyleTag({content:'html{font-size:32px!important}'});
+   await auth.waitForTimeout(250);
+   await checkText(auth,'register-200-percent '+theme,overflow);
+   assert.ok(await auth.locator('#authScreen').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
  }
  await auth.locator('#authModeLogin').click();
  assert.ok(await auth.locator('#authPassConfirm').isHidden());

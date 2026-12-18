@@ -665,3 +665,26 @@ html[data-accent]:not([data-accent=blue]) {--action-bg:var(--brand);--action-hov
   html:not(.quiet-ui) #appearance button {transition:background-color .18s,color .18s,scale .16s;}
   html:not(.quiet-ui) #appearance button:active {scale:.97;}
 }
+
+/* Preserve readable controls as text grows and panels narrow. */
+@layer geometry {
+  #authForm #togglePassBtn {width:44px!important;height:44px!important;right:5px!important;color:var(--ui-muted)!important;}
+  #authForm #authPass {min-height:50px!important;padding-inline-end:56px!important;}
+  #authForm :is(#passStrText,#authConfirmWrap p,.auth-divider span),
+  #authScreen a[href*="privacy"],#settings-account :is(.theme-controls>p,#liquidGlassValue) {
+    font-size:max(13px,.8125rem)!important;line-height:1.45!important;color:var(--ui-muted)!important;
+  }
+  #settings-account .theme-controls>div {display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));}
+  #settings-account .theme-controls button {min-width:0!important;flex-wrap:wrap;gap:5px;}
+  #tabHistory #filterButtons button,#paymentsView #paymentModes button {min-height:44px!important;}
+  #authScreen :is(#recoveryOpen,#preAuthFeedbackOpen,.auth-demo-link) {min-height:44px!important;}
+  #authScreen .auth-demo-link {display:flex;align-items:center;justify-content:center;text-align:center;}
+  #authScreen .auth-heading,#authForm,#paymentsView,#inboxDialog {overflow-wrap:anywhere;}
+}
+#paymentsView #paymentModes {grid-template-columns:repeat(auto-fit,minmax(min(100%,max(7rem,45%)),1fr));}
+#paymentsView #paymentTotals {grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8rem,45%)),1fr));}
+#paymentsView #paymentTotals dd {text-align:end;margin:0;}
+#paymentsView #paymentTotals dt {color:var(--ui-muted);}
+#inboxDialog #inboxFeed .inboxHead,#inboxDialog label {flex-wrap:wrap;}
+#inboxDialog #inboxFeed .inboxHead button {flex:1 1 7rem;}
+#inboxDialog #inboxDay {max-width:100%;font-size:max(16px,1rem);}

@@ -77,7 +77,7 @@
           field('Особовий рахунок','waterAccount',draft.waterProvider?.account,{maxLength:80}));
         el('onboardingFields').append(details);
       }
-      if(global.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
+      if(!document.documentElement.classList.contains('quiet-ui')&&global.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
         el('onboardingFields').animate?.([{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'});
       }
       dialog.scrollTop=0;
