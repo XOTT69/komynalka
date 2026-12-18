@@ -107,6 +107,16 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
    for(const file of ['landing','demo','admin']){
      await p.goto(new URL('/'+file+'.html',p.url()).href);
      await audit(file);
+     if(file==='admin'){
+       const toast=p.locator('#adminToast');
+       assert.ok(await toast.isHidden());
+       await toast.evaluate(e=>{
+         e.textContent='Не вдалося завантажити дані за вибраний період. Перевірте з’єднання та повторіть спробу.';
+         e.classList.add('show','error');
+       });
+       await audit('admin-notice');
+       assert.ok(await toast.isVisible());
+     }
    }
  }
  assert.deepEqual(errors,[]);results.push({width,theme,menuFixed:true,readingsFit:true,reminderDatesFit:true});await context.close();

@@ -427,3 +427,13 @@ html.dark { --curve-lift: 0 7px 24px rgb(0 0 0 / .14),inset 0 1px 0 rgb(255 255 
 #serviceRing>div {line-height:1.15;}
 #serviceRing span {font-size:clamp(12px,.75rem,14px);}
 #serviceRing b {font-size:clamp(18px,1.23rem,24px);}
+
+/* Keep even long admin notices inside the viewport in both states. */
+#adminToast {
+  box-sizing:border-box;max-width:min(28rem,calc(100vw - 40px));max-height:calc(100dvh - 40px);
+  overflow:auto;white-space:normal;overflow-wrap:anywhere;
+  visibility:hidden;opacity:0;transform:translateY(-8px);pointer-events:none;
+  transition:opacity .18s,transform .18s,visibility 0s .18s;
+}
+#adminToast.show {visibility:visible;opacity:1;transform:none;pointer-events:auto;transition-delay:0s;}
+@media(prefers-reduced-motion:reduce){#adminToast {transition:none;transform:none;}}
