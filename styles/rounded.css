@@ -519,3 +519,36 @@ dialog[open] {max-inline-size:calc(100vw - 20px);max-block-size:92dvh;overscroll
   display:block;white-space:normal;overflow-wrap:anywhere;word-break:normal;
   overflow:visible;text-overflow:clip;line-height:1.4;
 }
+
+/* Welcome and first address */
+@layer geometry {
+#splashScreen, #authScreen {
+  background-color:var(--ui-bg)!important;
+  background-image: radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--brand) 12%,transparent),transparent 62%)!important;
+}
+}
+.welcome-brand {display:block;color:var(--ui-text);font-size:1.4rem;letter-spacing:-.04em;margin:12px 0;}
+.welcome-loader {width:104px;height:4px;margin:auto;border-radius:999px;background:var(--ui-line);overflow:hidden;}
+.welcome-loader::after {content:"";display:block;width:44%;height:100%;border-radius:inherit;background:var(--brand);margin:auto;}
+#authScreen .auth-heading p {max-width:32ch;margin-inline:auto;text-wrap:balance;}
+.welcome-register, #authScreen:has(#authModeRegister[aria-selected=true]) .welcome-login {display:none;}
+#authScreen:has(#authModeRegister[aria-selected=true]) .welcome-register {display:inline;}
+#authForm .auth-mode-switch {grid-template-columns:minmax(0,2fr) minmax(0,3fr);}
+#authForm .auth-mode-switch button {padding:6px 8px;line-height:1.25;text-wrap:balance;}
+@layer geometry {
+  #authScreen .premium-card {border-radius:var(--curve-sheet)!important;box-shadow:var(--curve-lift)!important;}
+  #authForm .auth-mode-switch,#authForm .auth-mode-switch button {border-radius:var(--curve-pill)!important;}
+  #authForm label {font-size:.8125rem!important;text-transform:none!important;letter-spacing:normal!important;color:var(--ui-muted)!important;}
+  #authForm .premium-input {font-size:max(16px,1rem)!important;}
+  #authForm #authPass {padding-inline-end:3.5rem!important;}
+}
+#setupTip {background:var(--ui-soft);border:1px solid var(--curve-edge);border-radius:var(--curve-control);margin:0 0 14px;overflow-wrap:anywhere;}
+#setupTip summary {cursor:pointer;color:var(--brand);font-weight:650;font-size:.875rem;line-height:1.45;padding:12px 15px;}
+#setupTip p {margin:0;padding:0 15px 14px;font-size:.875rem;line-height:1.5;color:var(--ui-text);}
+@media (prefers-reduced-motion:no-preference) {
+  .welcome-loader::after {animation:welcome-slide .85s ease-in-out infinite alternate;}
+  #authScreen .auth-content,#authConfirmWrap:not(.hidden),#setupTip[open] p {animation:welcome-in .2s ease-out;}
+  #authForm .auth-mode-switch button {transition:background-color .18s,color .18s,box-shadow .18s;}
+}
+@keyframes welcome-slide {from{transform:translateX(-62%)}to{transform:translateX(62%)}}
+@keyframes welcome-in {from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:none}}

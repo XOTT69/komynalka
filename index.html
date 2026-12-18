@@ -87,7 +87,8 @@
 <div id="splashScreen" class="fixed inset-0 z-[2000] bg-apple-light dark:bg-apple-darker flex items-center justify-center transition-opacity duration-500">
   <div class="text-center">
     <img class="brand-logo brand-logo--splash" src="icon-192.png" alt="" width="80" height="80">
-    <p class="text-sm font-bold text-slate-400">Завантаження...</p>
+    <strong class="welcome-brand">Комуналка</strong>
+    <div class="welcome-loader" role="status" aria-label="Завантаження"></div>
   </div>
 </div>
 
@@ -113,7 +114,7 @@
     <div class="auth-heading text-center">
       <img class="brand-logo brand-logo--auth" src="icon-192.png" alt="" width="80" height="80">
       <h1 class="text-3xl font-black text-slate-900 dark:text-white mb-2 tracking-tight">Комуналка<span class="text-brand">.</span></h1>
-      <p class="text-slate-500 font-medium text-sm">Показники, оплата й нагадування</p>
+      <p class="text-slate-500 font-medium text-sm"><span class="welcome-login">Показники, оплата й нагадування</span><span class="welcome-register">Після реєстрації додайте житло, тарифи й перші показники.</span></p>
     </div>
     <div class="premium-card bg-white dark:bg-apple-dark p-8 rounded-[2.5rem] shadow-premium border border-slate-100 dark:border-white/5 relative overflow-hidden">
       <form id="authForm" class="space-y-4 relative z-10">
@@ -122,11 +123,11 @@
           <button type="button" id="authModeRegister" role="tab" aria-selected="false">Створити акаунт</button>
         </div>
         <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5 ml-2 tracking-wider">Логін</label>
+          <label for="authLogin" class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5 ml-2 tracking-wider">Логін</label>
           <input type="text" id="authLogin" aria-label="Логін" placeholder="Ваш логін" required="" autocapitalize="none" autocorrect="off" autocomplete="username" spellcheck="false" class="premium-input w-full bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 rounded-2xl p-4 text-base font-bold outline-none text-slate-900 dark:text-white">
         </div>
         <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5 ml-2 tracking-wider">Пароль</label>
+          <label for="authPass" class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5 ml-2 tracking-wider">Пароль</label>
           <div class="relative">
             <input type="password" id="authPass" aria-label="Пароль" placeholder="••••••••" required="" autocomplete="current-password" class="premium-input w-full bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 rounded-2xl p-4 pr-12 text-base font-bold outline-none text-slate-900 dark:text-white">
             <button type="button" id="togglePassBtn" aria-label="Показати або приховати пароль" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors w-8 h-8 flex items-center justify-center"><i id="passEyeIcon" class="fa-solid fa-eye"></i></button>
@@ -141,7 +142,7 @@
           </div>
         </div>
         <div id="authConfirmWrap" class="hidden">
-          <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5 ml-2 tracking-wider">Повторіть пароль</label>
+          <label for="authPassConfirm" class="block text-[11px] font-bold uppercase text-slate-400 mb-1.5 ml-2 tracking-wider">Повторіть пароль</label>
           <input type="password" id="authPassConfirm" aria-label="Повторіть пароль" placeholder="••••••••" autocomplete="new-password" class="premium-input w-full bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-white/10 rounded-2xl p-4 text-base font-bold outline-none text-slate-900 dark:text-white">
           <p class="text-[10px] text-slate-400 mt-2 ml-2">Щонайменше 8 символів. Дані акаунта зберігатимуться у хмарі.</p>
         </div>

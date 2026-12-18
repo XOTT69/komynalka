@@ -21,14 +21,24 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    assert.equal(new URL(page.url()).search,'');
    await page.locator('#btnTabDashboard').click();await page.locator('#resumeOnboarding').click();
    await page.locator('#onboardingDialog').waitFor({state:'visible'});
+   const verifyTip=async()=>{
+     const tip=page.locator('#setupTip summary');
+     assert.ok(await page.locator('#setupTip p').isHidden());
+     await tip.click();
+     assert.ok(await page.locator('#setupTip p').isVisible());
+     assert.ok(await page.locator('#onboardingDialog').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+   };
+   await verifyTip();
    await page.locator('#onboardingFields input[name=name]').fill('Тестовий будинок');
    await page.locator('#onboardingFields input[name=showGas]').uncheck();
    await page.locator('#onboardingNext').click();
+   await verifyTip();
    await page.locator('#onboardingFields input[name=water]').fill('56.7');
    await page.locator('#onboardingLater').click();
    await page.locator('#resumeOnboarding').click();
    assert.equal(await page.locator('#onboardingFields input[name=water]').inputValue(),'56.7');
    await page.locator('#onboardingNext').click();
+   await verifyTip();
    await page.locator('#onboardingFields input[name=wPrev]').fill('267');
    await page.locator('#onboardingNext').click();
    await page.locator('#onboardingDialog').waitFor({state:'hidden'});

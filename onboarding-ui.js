@@ -14,7 +14,7 @@
   }
   function create(api){
     const dialog=document.createElement('dialog');dialog.id='onboardingDialog';dialog.className='action-dialog onboarding-dialog';dialog.setAttribute('aria-labelledby','onboardingTitle');
-    dialog.innerHTML='<form id="onboardingForm" novalidate><div class="onboarding-heading"><span class="onboarding-mark" aria-hidden="true"><i class="fa-solid fa-house"></i></span><div><p id="onboardingStep"></p><h2 id="onboardingTitle"></h2></div></div><div class="onboarding-progress" aria-hidden="true"><span>Житло</span><span>Тарифи</span><span>Показники</span></div><div id="setupRecap" hidden></div><p id="onboardingDescription"></p><div id="onboardingFields"></div><p id="onboardingError" role="alert"></p><div class="dialog-actions"><button type="button" id="onboardingBack" class="button-secondary">Назад</button><button type="submit" id="onboardingNext" class="button-primary">Далі</button></div><button type="button" id="onboardingLater" class="onboarding-later">Продовжити пізніше</button></form>';
+    dialog.innerHTML='<form id="onboardingForm" novalidate><div class="onboarding-heading"><span class="onboarding-mark" aria-hidden="true"><i class="fa-solid fa-house"></i></span><div><p id="onboardingStep"></p><h2 aria-live="polite" id="onboardingTitle"></h2></div></div><div class="onboarding-progress" aria-hidden="true"><span>Житло</span><span>Тарифи</span><span>Показники</span></div><div id="setupRecap" hidden></div><p id="onboardingDescription"></p><details id="setupTip"><summary></summary><p></p></details><div id="onboardingFields"></div><p id="onboardingError" role="alert"></p><div class="dialog-actions"><button type="button" id="onboardingBack" class="button-secondary">Назад</button><button type="submit" id="onboardingNext" class="button-primary">Далі</button></div><button type="button" id="onboardingLater" class="onboarding-later">Продовжити пізніше</button></form>';
     document.body.append(dialog);
     const el=id=>dialog.querySelector('#'+id);let draft,step=0,context;
     const valid=()=>context&&api.owner()===context.owner&&String(api.address()?.id)===String(context.address);
@@ -52,6 +52,15 @@
         recap.append(items);
       }
       el('onboardingTitle').textContent=['Ваш дім','Ваші тарифи','Початкові показники'][step];
+      const tip=el('setupTip');
+      const [question,answer]=[
+        ['Які послуги обрати?', 'Почніть із лічильників, за якими передаєте показники. Якщо для гарячої води є окремий лічильник, оберіть і її.'],
+        ['Де знайти тариф?', 'У квитанції знайдіть ціну за одиницю — 1 м³ або 1 кВт·год. Загальна сума за місяць для цього поля не підходить.'],
+        ['Яке число ввести?', 'Наприклад, якщо минулого місяця передали 125 м³, а зараз на лічильнику 132 м³, тут введіть 125.']
+      ][step];
+      tip.open=false;
+      tip.querySelector('summary').textContent=question;
+      tip.querySelector('p').textContent=answer;
       el('onboardingDescription').textContent=['Дайте житлу коротку назву й оберіть послуги. Почати можна з однієї.','Звірте ціни з останньою квитанцією. Початкові значення наведено для прикладу.','Вкажіть попередні показники з квитанції. Якщо їх немає, залиште поля порожніми. Нуль вводьте лише тоді, коли він справді був на лічильнику.'][step];
       dialog.querySelectorAll('.onboarding-progress span').forEach((item,i)=>item.classList.toggle('complete',i<=step));el('onboardingFields').replaceChildren();el('onboardingError').textContent='';el('onboardingBack').hidden=step===0;el('onboardingNext').textContent=['Перевірити тарифи','До показників','Завершити'][step];
       if(step===0){el('onboardingFields').append(field('Назва адреси','name',draft.name,{placeholder:'Наприклад, моя квартира'}));const grid=document.createElement('div');grid.className='onboarding-services';for(const [key,label] of [...services,['electroTwoZone','День / ніч'],['electroWinter','Зимовий режим']]){const wrap=document.createElement('label');const input=document.createElement('input');input.type='checkbox';input.name=key;input.checked=Boolean(draft.prefs[key]);if(['electroTwoZone','electroWinter'].includes(key)){wrap.dataset.electricOption='true';wrap.hidden=!draft.prefs.showElectro;}const text=document.createElement('span');text.textContent=label;const icon=document.createElement('i');
@@ -67,6 +76,9 @@
         details.append(summary,field('Email постачальника','waterEmail',draft.waterProvider?.email,{type:'email',maxLength:254}),
           field('Особовий рахунок','waterAccount',draft.waterProvider?.account,{maxLength:80}));
         el('onboardingFields').append(details);
+      }
+      if(global.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
+        el('onboardingFields').animate?.([{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'});
       }
       dialog.scrollTop=0;
       el('onboardingFields').querySelector('input')?.focus({preventScroll:true});
