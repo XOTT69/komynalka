@@ -151,5 +151,5 @@
     }
     return errors.length>=2?{count:errors.length,error:Math.round(errors.reduce((a,b)=>a+b,0)/errors.length)}:null;
   }
-  global.KomunalkaInsights=Object.freeze({serviceReview,forecastReview,usage,compare,billComparison,comparisonForMonth});
+  global.KomunalkaInsights=Object.freeze({recordedUsage,serviceReview,forecastReview,usage,compare,billComparison,comparisonForMonth});
 })(globalThis);

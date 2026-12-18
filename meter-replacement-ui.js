@@ -1,6 +1,5 @@
 (function(){
   'use strict';
-  const $=id=>document.getElementById(id);
   let context=null;
   const definitions=[['wPrev','Вода','showWater'],['hwPrev','Гаряча вода','showHotWater'],['dPrev','Світло · день','showElectro'],['nPrev','Світло · ніч','showElectro'],['gPrev','Газ','showGas']];
   const close=()=>{context=null;const dialog=$('meterReplacementDialog');if(dialog.close)dialog.close();else dialog.removeAttribute('open');};
@@ -43,16 +42,16 @@
   });
 })();
 
-for(const [id,name,file] of [['scanMeter','MeterScan','meter-scan.js'],['scanReceipt','ReceiptScan','receipt.js']])document.getElementById(id)?.addEventListener('click',async function(){
+for(const [id,name,file] of [['scanMeter','MeterScan','meter-scan.js'],['scanReceipt','ReceiptScan','receipt.js']])$(id)?.addEventListener('click',async function(){
   if(!requireEdit())return;
   this.disabled=true;
   try{
-    if(!window[name])await new Promise((resolve,reject)=>{
-      const script=document.createElement('script');
-      script.src=file;script.onload=resolve;script.onerror=reject;
-      document.head.append(script);
-    });
-    if(document.getElementById('tabCalc').classList.contains('tab-active'))window[name].open();
+    if(!window[name])await import('./'+file);
+    if($('tabCalc').classList.contains('tab-active'))window[name].open();
   }catch{showToast('Не вдалося відкрити фото. Спробуйте ще раз.','⚠️');}
   finally{this.disabled=false;}
 });
+
+new MutationObserver(()=>{
+  if($('tabCalc').classList.contains('tab-active'))import('./entry-comparison.js').then(m=>m.render()).catch(console.warn);
+}).observe($('entryProgress'),{childList:true});
