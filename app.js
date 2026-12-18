@@ -9,7 +9,7 @@ const APP_BUILD=document.querySelector('meta[name="app-build"]')?.content||'loca
 const APP_PUBLIC_URL = 'https://mykomunalka.pp.ua/';
 const optionalModules=new Map();
 function loadOptionalModule(name){
-  const modules={family:'family-ui.js',onboarding:'onboarding-ui.js',ai:'ai-chat.js',analytics:'analytics-workspace.js',image:'year-report-image.js',summary:'monthly-summary.js',providerMail:'provider-mail-ui.js',recovery:'recovery.js'};
+  const modules={inbox:'notifications.js',family:'family-ui.js',onboarding:'onboarding-ui.js',ai:'ai-chat.js',analytics:'analytics-workspace.js',image:'year-report-image.js',summary:'monthly-summary.js',providerMail:'provider-mail-ui.js',recovery:'recovery.js'};
   if(!modules[name])return Promise.reject(new Error('UNKNOWN_MODULE'));
   if(!optionalModules.has(name))optionalModules.set(name,new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=modules[name];script.onload=()=>resolve();script.onerror=()=>{script.remove();optionalModules.delete(name);reject(new Error('MODULE_LOAD_FAILED'));};document.head.append(script);}));
   return optionalModules.get(name);
@@ -1266,6 +1266,8 @@ function openReminderTask(id,month){
   openMonthlyEntry(providerReadingFields[services[0]?.id],month);
 }
 function renderMonthlyTasks(){
+  if(window.KomunalkaInbox)window.KomunalkaInbox.refresh();
+  else if(!isGuest&&sessionLogin)loadOptionalModule('inbox').then(()=>window.KomunalkaInbox.refresh()).catch(()=>{});
   const target=$('monthlyTasksList');if(!target)return;
   const month=getMonthKey(),address=currentAddressSnapshot(),input=KomunalkaMonth.readings(address,month),reminders=KomunalkaMonth.reminders(address,activeSettings),rec=input.record;
   const contacts=KomunalkaProviders.services(address).filter(service=>service.meter);

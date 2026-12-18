@@ -668,3 +668,29 @@
 #familyContent small{font-size:12px;line-height:1.45;font-weight:500;opacity:.82}
 #familyContent .family-conflict{color:#96530a;opacity:1}
 .dark #familyContent .family-conflict{color:#ffca80}
+
+#inboxBell, #inboxDialog button, #inboxDay {
+  border: 0; border-radius: 14px; padding: 9px 12px; min-height: 44px;
+  background: rgba(100,116,139,.1); color: inherit; font-weight: 650;
+}
+#inboxBell { position: relative; width: 44px; align-self: center; }
+#inboxBell span {
+  position: absolute; right: -5px; top: -4px; min-width: 20px; padding: 0 5px;
+  border-radius: 12px; font-size: 11px; line-height: 20px; color: white; background: #c03247;
+}
+#inboxDialog {
+  margin: auto; width: min(94vw,460px); max-height: 86dvh; overflow: auto;
+  overscroll-behavior: contain; padding: 18px; border: none; border-radius: 24px;
+  background: white; color: #162139; font-size: 14px; text-align: left; overflow-wrap: anywhere;
+}
+.dark #inboxDialog { background: #152136; color: #eef5ff; color-scheme: dark; }
+#inboxDialog::backdrop { background: rgba(9,18,35,.52); }
+#inboxDialog .inboxHead,#inboxDialog label { display:flex; justify-content: space-between; align-items:center; gap:8px; }
+#inboxTitle { font-size: 21px; font-weight: 800; }
+#inboxDialog small,#inboxDialog p { display:block; opacity:.8; font-size:13px; font-weight:450; margin:5px 0 12px; }
+#inboxDialog button:disabled { opacity:.55; }
+#inboxDialog button[aria-pressed=true] { background:#225cbb; color:white; }
+#inboxList { display:grid; gap:8px; margin:14px 0; }
+#inboxList button { text-align:left; border-left:4px solid transparent; }
+#inboxList button[data-new=true] { border-color:#478df6; background:rgba(60,130,240,.13); }
+#inboxList small { margin-bottom:0; }
