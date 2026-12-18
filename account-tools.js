@@ -79,3 +79,4 @@ $('dashSavings')?.addEventListener('click',async()=>{
   if(owner===sessionLogin&&address===currentAddressId)window.KomunalkaAnalytics.openSavings();
 });
 $('settingsSearch')?.addEventListener('input',()=>import('./settings-search.js').then(m=>m.search()));
+import('./settings-search.js').then(m=>m.appearance()).catch(()=>{});

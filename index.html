@@ -661,7 +661,19 @@
       </div>
     </div>
 
-  </div><div class="premium-card p-4">
+  </div>
+  <section class="premium-card p-4" id="appearance" hidden aria-labelledby="lookTitle">
+    <h4 id="lookTitle">Персоналізація</h4>
+    <p>Зміни одразу видно на цьому пристрої.</p>
+    <fieldset><legend>Акцентний колір</legend><div id="accentChoices"></div></fieldset>
+    <fieldset><legend>Картки</legend><div id="cardChoices"></div></fieldset>
+    <fieldset><legend>Швидкі дії на «Огляді»</legend><div id="toolChoices"></div></fieldset>
+    <label><input type="checkbox" id="listTools">Показувати дії списком</label>
+    <label><input type="checkbox" id="quietUI">Зменшити анімації</label>
+    <button type="button" id="resetLook">Скинути персоналізацію</button>
+    <p id="lookStatus" role="status"></p>
+  </section>
+  <div class="premium-card p-4">
     <div class="flex items-center justify-between gap-3 mb-3">
       <div>
         <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Прозорість меню</p>
