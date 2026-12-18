@@ -569,3 +569,23 @@ dialog[open] {max-inline-size:calc(100vw - 20px);max-block-size:92dvh;overscroll
 .amount-bars progress::-webkit-progress-bar {background:var(--ui-line);}
 .amount-bars progress::-webkit-progress-value {background:var(--fill);border-radius:99px;}
 .amount-bars progress::-moz-progress-bar {background:var(--fill);border-radius:99px;}
+
+/* Address-specific events and calendar */
+#inboxDialog .inboxModes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--ui-soft);border-radius:28px;margin:12px 0;}
+#inboxDialog .inboxModes button[aria-pressed=false] {background:transparent;}
+#inboxDialog button[aria-pressed=true],#inboxDialog #inboxSettings {background:var(--action-bg);color:var(--action-text);}
+#inboxDialog :is(#inboxPrev,#inboxNext,#inboxClose) {flex:0 0 44px;font-size:1.4rem;padding:0;}
+#inboxMonth {text-align:center;font-size:1rem;font-weight:700;}
+#inboxMonth::first-letter {text-transform:uppercase;}
+#inboxAgenda {display:grid;gap:8px;padding:0;margin:12px 0;list-style:none;}
+#inboxAgenda li {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;padding:13px;background:var(--ui-soft);border-radius:18px;}
+#inboxAgenda li small {flex:1 0 100%;margin:0;line-height:1.45;}
+#inboxAgenda li span {color:var(--tone,var(--ui-muted));font-size:.8rem;font-weight:650;background:var(--ui-surface);padding:5px 10px;border-radius:20px;}
+#inboxAgenda [data-tone=done] {--tone:var(--ui-success);}
+#inboxAgenda [data-tone=active] {--tone:var(--brand);}
+#inboxAgenda [data-tone=past] {--tone:var(--ui-warning);}
+#inboxSettings {width:100%;margin-block:4px 14px;}
+#inboxDay {flex:0 0 auto;max-width:55%;}
+@layer geometry {
+  #inboxDialog .inboxModes button,#inboxDialog :is(#inboxPrev,#inboxNext,#inboxClose) {border-radius:999px!important;}
+}

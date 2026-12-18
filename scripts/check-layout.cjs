@@ -8,6 +8,25 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
  await p.goto(process.env.KOMUNALKA_TEST_URL||'http://127.0.0.1:4174/',{waitUntil:'domcontentloaded'});await p.locator('#monthlyTasksList .month-task').first().waitFor();await p.locator('#splashScreen').waitFor({state:'hidden'});await p.waitForTimeout(350);
  const audit=async name=>{await p.waitForTimeout(230);await checkText(p,name+' '+theme,overflow);};
  await audit('overview');
+ await p.locator('#inboxBell').click();
+ await audit('inbox');
+ await p.locator('#inboxCalendar').click();
+ await p.locator('#inboxDay').selectOption('31');
+ await p.locator('#inboxNext').click();
+ await audit('payment-calendar');
+ await p.locator('#inboxPrev').click();
+ await p.locator('#inboxAgenda').evaluate(list=>{
+   const li=document.createElement('li');
+   for(const text of ['ДужеДовгаНазваПостачальникаБезПробілівДляПеревірки','Частково сплачено','До 31.12.2026 · Залишок 123 456 789,99 ₴']){
+     const el=document.createElement('span');el.textContent=text;li.append(el);
+   }
+   list.prepend(li);
+ });
+ await audit('calendar-long');
+ assert.ok(await p.locator('#inboxDialog').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+ await p.locator('#inboxDay').selectOption('0');
+ await p.locator('#inboxMessages').click();
+ await p.locator('#inboxClose').click();
  await p.evaluate(()=>{for(const [id,value] of [['currentAddressDisplay','Житловий комплекс «Південний» · квартира 1234567890'],['dashBalance','12 345 678,99 ₴'],['dashCurrentMonth','12 345 678,99 ₴']]){
    const e=document.getElementById(id);e.dataset.previous=e.textContent;e.textContent=value;
  }});
