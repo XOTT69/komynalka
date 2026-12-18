@@ -392,3 +392,38 @@ html.dark { --curve-lift: 0 7px 24px rgb(0 0 0 / .14),inset 0 1px 0 rgb(255 255 
   #serviceRing {animation:mix-enter .32s ease-out;}
   @keyframes mix-enter {from {opacity:.45;transform:scale(.94)}to {opacity:1;transform:none}}
 }
+
+/* Long addresses and account names should not be ellipsized. */
+#appScreen #currentAddressDisplay,.admin-brand p {
+  display:block;white-space:normal;overflow:visible;overflow-wrap:anywhere;
+  text-overflow:clip;-webkit-line-clamp:unset;
+}
+#appScreen #addressHeaderTrigger h2 {min-width:0;height:auto;}
+#appScreen #addressArrowIcon,#appScreen #quickActionsBtn {flex-shrink:0;}
+#appScreen #addressHeaderTrigger {margin-inline-end:8px;}
+#appScreen #addressHeaderTrigger>div:last-child {flex:1 1 auto;}
+#analyticsCard .analytics-chart-scroll {max-width:100%;}
+#financialPlan .plan-row {grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr);}
+#financialPlan .plan-row input {min-width:0;width:100%;}
+@media(max-width:400px){
+  #analyticsCard #trendStats {grid-template-columns:minmax(0,1fr);}
+  #trendStats button {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;}
+  #financialPlan .plan-row {font-size:.82rem;}
+  #analyticsCard #analyticsMonthDetail>* {max-width:100%;}
+}
+@layer geometry {
+  :is(#appScreen,dialog,main,table) .truncate,.admin-brand p {
+    white-space:normal !important;overflow-wrap:anywhere !important;overflow:visible !important;text-overflow:clip !important;
+  }
+  #customServicesContainer>div>span {
+    color:var(--ui-muted) !important;font-size:.84rem !important;letter-spacing:normal !important;
+    text-transform:none !important;line-height:1.35 !important;
+  }
+}
+#customServicesContainer {grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));}
+#customServicesContainer>div {justify-content:space-between;gap:8px;}
+#customServicesContainer .custom-srv-input {min-width:0;min-height:50px;}
+#blockCustomServices>div:first-child {gap:8px;flex-wrap:wrap;}
+#serviceRing>div {line-height:1.15;}
+#serviceRing span {font-size:clamp(12px,.75rem,14px);}
+#serviceRing b {font-size:clamp(18px,1.23rem,24px);}
