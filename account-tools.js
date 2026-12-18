@@ -38,27 +38,40 @@
     }catch(error){showToast(/^[A-Z_]+$/.test(error.message)?KomunalkaModel.message(error.message):error.message||'Імпорт не завершено','⚠️');}finally{button.disabled=false;}
   });
   async function loadSessions(){
-    const owner=sessionLogin,request=++sessionRequest,list=$('accountSessionsList');if(!list)return;
+    const owner=sessionLogin,token=sessionToken,request=++sessionRequest,list=$('accountSessionsList');if(!list)return;
+    const current=()=>owner===sessionLogin&&token===sessionToken&&request===sessionRequest&&!isGuest;
+    $('revokeOtherSessionsBtn').disabled=true;
     list.textContent='Перевіряємо пристрої…';
     try{
-      const response=await secureFetch('POST',{}, {action:'session_list'}),data=await response.json();if(owner!==sessionLogin||request!==sessionRequest)return;
+      const response=await secureFetch('POST',{}, {action:'session_list'}),data=await response.json();if(!current())return;
       if(!response.ok||!data.success)throw new Error();
       list.innerHTML=(data.sessions||[]).map(item=>`<div class="session-row"><span><strong>${escapeHtml(item.current?'Цей пристрій':item.deviceName||'Інший пристрій')}</strong><small>Вхід ${escapeHtml(new Date(item.createdAt).toLocaleString('uk-UA'))} · до ${escapeHtml(new Date(item.expiresAt).toLocaleDateString('uk-UA'))}</small></span>${item.current?'<span class="session-current">Активний</span>':`<button type="button" data-session-revoke="${escapeAttr(item.id)}">Завершити</button>`}</div>`).join('')||'<p>Для входу через Google доступом також керує ваш Google-акаунт.</p>';
       $('revokeOtherSessionsBtn').disabled=!(data.sessions||[]).some(item=>!item.current)||!sessionToken;
-    }catch{if(owner===sessionLogin&&request===sessionRequest)list.textContent='Не вдалося перевірити сесії. Натисніть «Оновити».';}
+    }catch{if(current())list.textContent='Не вдалося перевірити сесії. Натисніть «Оновити».';}
   }
   $('refreshSessionsBtn')?.addEventListener('click',loadSessions);
-  $('accountSessionsList')?.addEventListener('click',async event=>{
-    const button=event.target.closest('[data-session-revoke]');if(!button)return;
-    const owner=sessionLogin,token=sessionToken;
-    if(!await showAppConfirm('На вибраному пристрої потрібно буде ввійти знову.',{title:'Завершити сесію?',confirmLabel:'Завершити'}))return;
-    if(owner!==sessionLogin||token!==sessionToken)return;button.disabled=true;try{const response=await secureFetch('POST',{}, {action:'session_revoke',id:button.dataset.sessionRevoke});if(!response.ok)throw new Error();showToast('Сесію завершено');await loadSessions();}catch{button.disabled=false;showToast('Не вдалося завершити сесію','⚠️');}
+  async function revoke(button,id){
+    const owner=sessionLogin,token=sessionToken,request=sessionRequest;
+    const current=()=>owner===sessionLogin&&token===sessionToken&&request===sessionRequest&&!isGuest;
+    if(!token||button.disabled)return;
+    const question=id?'На вибраному пристрої потрібно буде ввійти знову.':'Інші пристрої втратять доступ. Поточна сесія залишиться.';
+    if(!await showAppConfirm(question,{title:id?'Завершити сесію?':'Завершити інші сесії?',confirmLabel:'Завершити'})||!current())return;
+    button.disabled=true;
+    try{
+      const response=await secureFetch('POST',{},id?{action:'session_revoke',id}:{action:'session_revoke_others'});
+      if(!response.ok||!(await response.json()).success)throw new Error();
+      if(!current())return;
+      showToast(id?'Сесію завершено':'Інші сесії завершено');
+      await loadSessions();
+    }catch{
+      if(current()){button.disabled=false;showToast('Не вдалося завершити сесію','⚠️');}
+    }
+  }
+  $('accountSessionsList')?.addEventListener('click',event=>{
+    const button=event.target.closest('[data-session-revoke]');
+    if(button?.dataset.sessionRevoke)void revoke(button,button.dataset.sessionRevoke);
   });
-  $('revokeOtherSessionsBtn')?.addEventListener('click',async()=>{
-    const owner=sessionLogin,token=sessionToken;
-    if(!await showAppConfirm('Інші пристрої втратять доступ. Поточна сесія залишиться.',{title:'Завершити інші сесії?',confirmLabel:'Завершити'}))return;
-    if(owner!==sessionLogin||token!==sessionToken)return;try{const response=await secureFetch('POST',{}, {action:'session_revoke_others'});if(!response.ok)throw new Error();showToast('Інші сесії завершено');await loadSessions();}catch{showToast('Не вдалося завершити сесії','⚠️');}
-  });
+  $('revokeOtherSessionsBtn')?.addEventListener('click',event=>revoke(event.currentTarget));
   window.KomunalkaAccountTools=Object.freeze({loadSessions});
 })();
 
