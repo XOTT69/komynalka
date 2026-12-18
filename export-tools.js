@@ -57,12 +57,12 @@ function localDraftCopies(){
 }
 async function exportCompleteAccount(){
   if(!activeStore||isGuest)return;
-  const owner=sessionLogin,store=activeStore;
+  const owner=sessionLogin,store=activeStore,token=sessionToken;
   if(!saveDraft())return showToast('Не вдалося зберегти чернетку. Повторіть експорт.','⚠️');
   syncCurrentAddress();const persisted=saveToLocal();
   let cloud=null;
   if(navigator.onLine)try{const response=await secureFetch('POST',{}, {action:'account_export'}),result=await response.json();if(response.ok&&result.success)cloud=result.export;}catch{}
-  if(store!==activeStore||owner!==sessionLogin)return;
+  if(store!==activeStore||owner!==sessionLogin||token!==sessionToken||isGuest)return;
   // The current local snapshot is authoritative for unsent edits. Never substitute an older cloud copy.
   const pending=Boolean(store.read()?.pending),payload={version:1,format:'komunalka-account-v1',exportedAt:new Date().toISOString(),login:owner,data:{...(cloud?.data||{}),...KomunalkaData.copy(accountSnapshot()),displayName},localDrafts:localDraftCopies(),recovery:{source:'device',pending,syncState,localWriteConfirmed:persisted,cloudMetadataIncluded:Boolean(cloud)}};
   downloadBlob(JSON.stringify(payload,null,2),`komunalka_account_${kyivDateKey()}.json`,'application/json;charset=utf-8;');

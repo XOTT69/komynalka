@@ -172,8 +172,8 @@
   }
   async function open(){
     close();
-    const gen=generation,owner=sessionLogin;
-    const active=()=>generation===gen&&sessionLogin===owner&&!isGuest;
+    const gen=generation,owner=sessionLogin,token=sessionToken;
+    const active=()=>generation===gen&&sessionLogin===owner&&sessionToken===token&&!isGuest;
     async function api(op,params={}){
       if(!active())throw Error('CLOSED');
       const res=await secureFetch('POST',{},{action:'family',op,...params});
@@ -221,8 +221,8 @@
         button(manage,'Створити запрошення',async()=>{
           const result=await api('invite',{addressId:home.value,role:role.value});
           const url=location.origin+location.pathname+'#family='+result.code;
-          try{await navigator.clipboard.writeText(url);showToast('Запрошення скопійовано','✅');}
-          catch{await showCopyDialog('Запрошення на 48 годин',url);}
+          try{await navigator.clipboard.writeText(url);if(active())showToast('Запрошення скопійовано','✅');}
+          catch{if(active())await showCopyDialog('Запрошення на 48 годин',url);}
           await reload();
         },'primary');
       }else el(manage,'p','Додайте адресу, щоб запросити близьких.');

@@ -1015,3 +1015,66 @@ test('energy plans persist per address without changing bills',async()=>{
    assert.deepEqual(p.errors,[]);
  }finally{p.close();}
 });
+
+test('a replaced session cannot finish listing devices, opening family data or exporting drafts',async()=>{
+ const {env}=environment({anna:legacyAccount(hash)});
+ const family=await readFile(new URL('../family-ui.js',import.meta.url),'utf8');
+ const p=await page(env,{},false,'',null,null,';'+family+'\nwindow.rotateTestSession=()=>{sessionToken="replacement";};');
+ try{
+   const w=p.w,el=id=>w.document.getElementById(id);
+   await w.performLogin('anna',password,false);
+   const release=[];
+   w.downloadBlob=()=>{w.downloadAttempted=true;};
+   const original=w.secureFetch;
+   w.secureFetch=async(method,params,body)=>{
+     if(params?.['family-config'])return {json:async()=>({familyVersion:1})};
+     if(!['family','session_list','account_export'].includes(body?.action))return original(method,params,body);
+     return new Promise(resolve=>release.push(()=>resolve({ok:true,json:async()=>({
+       success:true,sessions:[{id:'previous',deviceName:'PreviousDevice'}],
+       grants:[],memberships:[],events:[],export:{data:{}}
+     })})));
+   };
+   const jobs=[w.KomunalkaAccountTools.loadSessions(),w.KomunalkaFamily.open(),w.exportCompleteAccount()];
+   await delay(15);
+   assert.equal(release.length,3);
+   w.rotateTestSession();
+   for(const finish of release)finish();
+   await Promise.all(jobs);
+   assert.doesNotMatch(el('accountSessionsList').textContent,/PreviousDevice/);
+   assert.equal(el('revokeOtherSessionsBtn').disabled,true);
+   assert.equal(el('familyContent').querySelector('input'),null);
+   assert.ok(!w.downloadAttempted);
+ }finally{p.close();}
+});
+
+test('device controls require a confirmed response and disable bulk actions after refresh failure',async()=>{
+ const {env}=environment({anna:legacyAccount(hash)}),p=await page(env);
+ try{
+   const w=p.w,el=id=>w.document.getElementById(id);
+   await w.performLogin('anna',password,false);
+   const calls=[],notices=[];
+   w.showToast=text=>notices.push(text);
+   w.showAppConfirm=async()=>true;
+   let success=false,failList=false;
+   w.secureFetch=async(_,params,body)=>{
+     if(body.action==='session_list'){
+       if(failList)throw Error('offline');
+       return {ok:true,json:async()=>({success:true,sessions:[{id:'other',deviceName:'Tablet',createdAt:1,expiresAt:2}]})};
+     }
+     calls.push(body.action);
+     return {ok:true,json:async()=>({success})};
+   };
+   await w.KomunalkaAccountTools.loadSessions();
+   const button=el('accountSessionsList').querySelector('button');
+   button.click();await delay(10);
+   assert.equal(button.disabled,false);
+   assert.match(notices.at(-1),/Не вдалося/);
+   success=true;
+   el('revokeOtherSessionsBtn').click();await delay(10);
+   assert.deepEqual(calls,['session_revoke','session_revoke_others']);
+   assert.match(notices.at(-1),/Інші сесії завершено/);
+   failList=true;await w.KomunalkaAccountTools.loadSessions();
+   assert.ok(el('revokeOtherSessionsBtn').disabled);
+   assert.equal(el('accountSessionsList').querySelector('button'),null);
+ }finally{p.close();}
+});
