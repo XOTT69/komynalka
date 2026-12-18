@@ -17,3 +17,11 @@
 #energyDialog button{min-height:44px;min-width:44px;border-radius:12px;padding:8px 10px;font-weight:650;color:var(--brand);background:var(--brand-light);cursor:pointer}
 #energyDialog #energySave{width:100%;background:var(--brand);color:white}
 #energyDialog [hidden]{display:none}
+#energyDialog details{margin:10px 0;border-radius:15px;padding:0 12px;border:1px solid var(--ui-line)}
+#energyDialog details[open]{padding-bottom:14px}
+#energyDialog summary{padding:14px 0;font-weight:650;cursor:pointer}
+#energyDialog details .pair,#energyDialog details button{margin-top:10px}
+#energyLoad{align-self:center;text-align:right}
+#energyComparison .line{flex-wrap:wrap;font-size:16px;font-weight:650}
+#energyComparison progress{width:100%;height:12px;margin:10px 0;accent-color:var(--brand)}
+#energyComparison .line:has(+ progress[hidden]){margin-bottom:8px}

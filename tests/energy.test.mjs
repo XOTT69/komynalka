@@ -18,3 +18,14 @@ test('station accounts for reserve, losses, idle draw and output limits',()=>{
  assert.equal(run({devices:[]}).runtime,null);
  for(const extra of [{eff:0},{reserve:95},{days:32},{devices:[{...device,night:9}]},{devices:[{...device,hours:5}]}])assert.equal(run(extra),null);
 });
+test('station load budget accounts for idle draw, reserve, efficiency and output cap',()=>{
+ const {station}=globalThis.KomunalkaEnergy;
+ assert.equal(station(plan,60,10).budget,60);
+ assert.equal(station(plan,60,10).balance,0);
+ assert.equal(station(plan,60,10).runtime,10);
+ assert.equal(station(plan,0,1).budget,200);
+ assert.equal(station({...plan,charge:10},60,10).budget,0);
+ assert.equal(station(plan,201,1).over,true);
+ assert.equal(station(plan,60,0),null);
+ assert.equal(station(plan,60,NaN),null);
+});
