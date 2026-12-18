@@ -43,16 +43,16 @@
   });
 })();
 
-document.getElementById('scanMeter')?.addEventListener('click',async function(){
+for(const [id,name,file] of [['scanMeter','MeterScan','meter-scan.js'],['scanReceipt','ReceiptScan','receipt.js']])document.getElementById(id)?.addEventListener('click',async function(){
   if(!requireEdit())return;
   this.disabled=true;
   try{
-    if(!window.MeterScan)await new Promise((resolve,reject)=>{
+    if(!window[name])await new Promise((resolve,reject)=>{
       const script=document.createElement('script');
-      script.src='meter-scan.js';script.onload=resolve;script.onerror=reject;
+      script.src=file;script.onload=resolve;script.onerror=reject;
       document.head.append(script);
     });
-    if(document.getElementById('tabCalc').classList.contains('tab-active'))window.MeterScan.open();
+    if(document.getElementById('tabCalc').classList.contains('tab-active'))window[name].open();
   }catch{showToast('Не вдалося відкрити фото. Спробуйте ще раз.','⚠️');}
   finally{this.disabled=false;}
 });
