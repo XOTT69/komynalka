@@ -439,6 +439,7 @@ function bindAccount(owner,remote,revision,protocol){
   for(const id of ['enablePushBtn','disablePushBtn','testPushBtn','testPushRouteBtn','telegramConnect','telegramDisconnect','testTelegramBtn','testTelegramRouteBtn'])if($(id))$(id).disabled=false;
   for(const id of ['pushTestStatus','telegramTestStatus','pushRouteTestStatus','telegramRouteTestStatus'])if($(id)){$(id).textContent='';$(id).classList.add('hidden');}
   if($('reminderTestOptions')){$('reminderTestOptions').open=false;$('reminderTestOptions').hidden=true;$('reminderTestMonth').value='';}
+  if($('telegramBotAccess'))$('telegramBotAccess').checked=false;
   pushConnectionState='unknown';telegramConnectionState='unknown';
   if($('telegramOpenLink')){$('telegramOpenLink').removeAttribute('href');$('telegramOpenLink').classList.add('hidden');}
   syncProtocol=protocol||0;
@@ -2500,7 +2501,8 @@ async function refreshTelegramState(){
     telegramConnectionState=result.connected?'connected':'disconnected';
     const last=reminderDayLabel(result.lastReminderDay);
     status.textContent=!result.available?'Telegram-бот ще не налаштований на сервері.':result.connected?`Підключено до приватного чату.${last?' Останнє успішне нагадування: '+last+'.':''}`:'Не підключено. Відкрийте бота й натисніть Start після створення посилання.';
-    if(result.connected)status.textContent+=deliveryAttemptLabel(result);
+    if($('telegramAccessOption'))$('telegramAccessOption').hidden=!result.available||result.connected;
+    if(result.connected)status.textContent+=deliveryAttemptLabel(result)+(result.access?' Команди бота · /menu.':' Лише нагадування. Для команд від’єднайте й підключіть Telegram з доступом до рахунків.');
     $('telegramConnect').classList.toggle('hidden',!result.available||result.connected);
     $('telegramDisconnect').classList.toggle('hidden',!result.connected);
     $('testTelegramBtn').classList.toggle('hidden',!result.connected);$('telegramChannelDot')?.classList.toggle('is-connected',result.connected);$('telegramChannelDot')?.classList.remove('is-error');renderReminderOverview();
@@ -2509,7 +2511,7 @@ async function refreshTelegramState(){
 $('telegramConnect')?.addEventListener('click',async()=>{
   const button=$('telegramConnect'),status=$('telegramStatus'),current=notificationContext();button.disabled=true;status.textContent='Створюємо приватне посилання…';
   try{
-    const response=await secureFetch('POST',{}, {action:'telegram_begin'}),result=await response.json();
+    const response=await secureFetch('POST',{}, {action:'telegram_begin',botAccess:$('telegramBotAccess')?.checked===true}),result=await response.json();
     if(!current())return;
     if(!response.ok||!result.success)throw new Error(result.error||'TELEGRAM_CONNECT_FAILED');
     if(!/^https:\/\/t\.me\/[A-Za-z0-9_]+\?start=[a-f0-9]{32}$/.test(result.url))throw new Error('INVALID_TELEGRAM_LINK');

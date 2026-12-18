@@ -77,3 +77,52 @@ test('only the signed-in owner may repoint an existing Telegram bot',async()=>{
   const owner=await worker.fetch(account('xott69','telegram_begin'),env);assert.equal(owner.status,200);assert.match((await owner.json()).url,/^https:\/\/t\.me\/KomunProgaBot\?start=/);assert.equal(calls.filter(method=>method==='setWebhook').length,1);
  }finally{globalThis.fetch=originalFetch;}
 });
+
+test('private bot requires explicit access and checks binding, selected address and single-use readings',async()=>{
+ const old=globalThis.fetch,chat=[];
+ globalThis.fetch=async(url,opts)=>{
+   const method=String(url).split('/').at(-1);
+   if(method==='sendMessage')chat.push(JSON.parse(opts.body));
+   return Response.json({ok:true,result:method==='getMe'?{username:'TestBot'}:method==='getWebhookInfo'?{url:''}:true});
+ };
+ const data=legacyAccount(hash);
+ data.addresses.push({...structuredClone(data.addresses[0]),id:'b',name:'Дім Б',records:[
+   {month:'2025-01',total:100,paidAmount:30,paymentStatus:'partial'},
+   {month:'2025-02',total:500,paid:true},{month:'2025-03',total:400},{month:'2025-03',total:400}
+ ]},{id:'x',name:'Archived',archivedAt:123});
+ const {env,stores,values}=environment({anna:data});
+ env.TG_BOT_TOKEN='mock';
+ const secret=await webhookSecret(env);
+ const send=async text=>{assert.equal((await worker.fetch(incoming(text,secret),env)).status,200);return chat.at(-1);};
+ const link=async botAccess=>{
+   const result=await(await worker.fetch(account('anna','telegram_begin',{botAccess}),env)).json();
+   await send('/start '+new URL(result.url).searchParams.get('start'));
+ };
+ try{
+   await link(false);assert.match((await send('/bills')).text,/лише нагадування/);
+   await link(true);
+   const homes=(await send('/menu')).text;
+   assert.match(homes,/Дім Б/);assert.doesNotMatch(homes,/Archived/);
+   await send('/home_2');
+   assert.match((await send('/report 2025-01')).text,/Залишок · 70,00/);
+   assert.match((await send('/debt')).text,/70,00.*₴[\s\S]*дублікати/);
+   const store=stores.get('anna'),before=structuredClone(store.get('account'));
+   const request=await send('/reading w 123,5 2025-02');
+   const confirmation=request.reply_markup.keyboard[0][0];
+   assert.match(confirmation,/^\/confirm_/);
+   await send(confirmation);await send(confirmation);
+   assert.equal(store.get('family').events.length,1);
+   assert.equal(store.get('family').events[0].reading,123.5);
+   assert.equal(store.get('family').events[0].addressId,'b');
+   assert.deepEqual(store.get('account'),before);
+   const pending=(await send('/reading w 125')).reply_markup.keyboard[0][0];
+   await send('/home_1');await send(pending);assert.equal(store.get('family').events.length,1);
+   await send('/home_2');await send('/pay 31');await send('/auto on');
+   const out=[],storage={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v)),setAlarm:async()=>{}};
+   const tick=stamp=>deliverReminders({storage},env,null,new Date(stamp+'T12:00Z'),async(e,id,text)=>{out.push(text);return 200;});
+   await tick('2025-02-01');await tick('2025-02-01');await tick('2025-02-28');await tick('2025-02-28');
+   assert.equal(out.length,2);assert.match(out[0],/2025-01/);assert.match(out[1],/70,00/);
+   await send('/stop');values.set('tg-chat:12345','anna');
+   assert.doesNotMatch((await send('/bills')).text,/Дім Б|70,00/);
+ }finally{globalThis.fetch=old;}
+});

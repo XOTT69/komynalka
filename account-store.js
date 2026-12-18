@@ -1,3 +1,4 @@
+import {command} from './telegram-menu.js';
 import {familyAction} from './family-access.js';
 import {Buffer} from 'node:buffer';
 import {timingSafeEqual} from 'node:crypto';
@@ -173,21 +174,22 @@ export class AccountStore {
       if(action.startsWith('telegram-')){
         if(state.deleted||!state.value)return Response.json({error:'NOT_FOUND'},{status:404});
         const telegram=await this.ctx.storage.get('telegram')||{};
+        if(body.action==='telegram-command')return command(this.ctx,state,telegram,body);
         if(body.action==='telegram-status'){
           if(telegram.chatId)await this.ctx.storage.setAlarm(Date.now()+5000);
-          return Response.json({success:true,connected:Boolean(telegram.chatId),chatId:telegram.chatId||null,chatLabel:telegram.chatId?telegram.chatLabel||'Приватний чат':null,lastReminderDay:telegram.lastDay||null,lastTestAt:telegram.lastTestAt||null,lastAttemptAt:telegram.lastAttemptAt||null,lastStatus:telegram.lastStatus??null});
+          return Response.json({success:true,connected:Boolean(telegram.chatId),access:telegram.access===true,chatId:telegram.chatId||null,chatLabel:telegram.chatId?telegram.chatLabel||'Приватний чат':null,lastReminderDay:telegram.lastDay||null,lastTestAt:telegram.lastTestAt||null,lastAttemptAt:telegram.lastAttemptAt||null,lastStatus:telegram.lastStatus??null});
         }
         if(body.action==='telegram-begin'){
           if(!/^[a-f0-9]{32}$/.test(body.ticket))return Response.json({error:'INVALID_TOKEN'},{status:400});
-          await this.ctx.storage.put('telegram',{...telegram,pending:body.ticket,pendingUntil:Date.now()+10*60000});
+          await this.ctx.storage.put('telegram',{...telegram,pendingAccess:body.access===true,pending:body.ticket,pendingUntil:Date.now()+10*60000});
           return Response.json({success:true});
         }
         if(body.action==='telegram-confirm'){
           if(!/^-?\d{1,20}$/.test(body.chatId)||telegram.pending!==body.ticket||telegram.pendingUntil<Date.now())return Response.json({success:false});
           const previousChatId=telegram.chatId;
-          await this.ctx.storage.put('telegram',{chatId:body.chatId,chatLabel:'Приватний чат',...(telegram.chatId===body.chatId&&telegram.lastDay?{lastDay:telegram.lastDay}:{})});
+          await this.ctx.storage.put('telegram',{access:telegram.pendingAccess===true,chatId:body.chatId,chatLabel:'Приватний чат',...(telegram.chatId===body.chatId&&telegram.lastDay?{lastDay:telegram.lastDay}:{})});
           await this.ctx.storage.setAlarm(Date.now()+5000);
-          return Response.json({success:true,previousChatId});
+          return Response.json({success:true,previousChatId,access:telegram.pendingAccess===true});
         }
         if(body.action==='telegram-unlink'){
           if(body.chatId&&telegram.chatId!==body.chatId)return Response.json({success:false});

@@ -13,7 +13,7 @@ export {AccountStore} from './account-store.js';
 // КОМУНАЛКА Worker — синхронізація, сесії, нагадування та адміністрування
 // ============================================================
 
-const WORKER_VERSION='5.23.0';
+const WORKER_VERSION='5.25.0';
 const CORS = {
   'Cache-Control':'no-store',
   'X-Content-Type-Options':'nosniff',
@@ -362,7 +362,7 @@ async function doPost(req, env, ip, fp, observation) {
       const owner=String(env.ADMIN_OWNER_LOGIN||'').trim().toLowerCase();
       let username;try{username=await prepareBot(env,req.url,{allowConflict:Boolean(owner)&&login.toLowerCase()===owner});}catch(e){return err(e.message,503);}
       const ticket=randomLinkToken();
-      await accountRequest(env,login,{action:'telegram-begin',ticket});
+      await accountRequest(env,login,{action:'telegram-begin',ticket,access:body.botAccess===true});
       await env.KV.put(`tg-link:${ticket}`,login,{expirationTtl:600});
       return ok({success:true,url:`https://t.me/${username}?start=${ticket}`});
     }
