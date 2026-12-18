@@ -102,6 +102,15 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    if(width===390){const bounds=await page.locator('#bottomNav').boundingBox();assert.ok(Math.abs(bounds.y+bounds.height-844)<2);}
    assert.ok(await page.locator('#swipeContainer').evaluate(element=>element.scrollWidth<=element.clientWidth+2));
    await fs.mkdir('test-results',{recursive:true});await page.screenshot({path:`test-results/critical-${engine}-${width}.png`});
+   await page.locator('#btnTabSettings').click();
+   await page.locator('[data-settings-open="help"]').click();
+   await page.locator('#aiFabBtn').click();
+   await page.locator('#aiBrief').click();
+   await page.locator('#briefSpan [data-span="12"]').click();
+   assert.match(await page.locator('#briefFigures').textContent(),/із 12[\s\S]*Нараховано/);
+   assert.ok(await page.locator('#aiBriefDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+   await page.locator('#briefClose').click();
+   await page.locator('#aiCloseBtn').click();
    await page.goto(base+'/demo.html');await page.locator('#demoCurrent').fill('281');
    await page.locator('#demoPrepare').click();assert.match(await page.locator('#demoMail').inputValue(),/Різниця 14/);
    await page.locator('#demoCopy').click();assert.match(await page.locator('#demoCopyStatus').textContent(),/скопійовано/);

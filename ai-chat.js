@@ -12,14 +12,118 @@ class KomunalkaAI {
     this.isLoading = false;
     this.abort     = null;
     this.generation = 0;
-    this.historyOwner = this._owner();
+    this.historyOwner = this._scope();
     this.history   = this._loadHistory();
   }
 
+  _address(){return typeof currentAddressId==='undefined'?'':String(currentAddressId);}
+  _scope(){return JSON.stringify([this._owner(),this._address()]);}
+  _inScope(message){return message.addressId===this._address()||(!this._address()&&message.addressId==null);}
+  _brief(span){
+    const end=getMonthKey();
+    const [year,m]=end.split('-').map(Number);
+    const keys=Array.from({length:span},(_,i)=>new Date(Date.UTC(year,m-span+i,1)).toISOString().slice(0,7));
+    const rows=[],skipped=[];
+    for(const key of keys){
+      const matches=records.filter(r=>r.month===key);
+      if(matches.length===1&&KomunalkaModel.nonnegative(matches[0].total))rows.push(matches[0]);
+      else if(matches.length)skipped.push(key);
+    }
+    const cash=n=>(n/100).toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₴';
+    const signed=n=>(n>0?'+':'')+cash(n);
+    const latest=rows.at(-1),previous=rows.at(-2);
+    const lines=[keys[0]+' — '+end+' · місяців з даними '+rows.length+' із '+span];
+    if(skipped.length)lines.push('Пропущено дублікати або некоректні суми за '+skipped.join(', '));
+    if(!latest)return {ready:false,text:lines.concat('Немає однозначних рахунків за цей період.').join('\n')};
+    const total=rows.reduce((s,r)=>s+Math.round(Number(r.total)*100),0);
+    const due=rows.reduce((s,r)=>s+Math.round(getOutstandingAmount(r)*100),0);
+    lines.push('Нараховано '+cash(total)+' · сплачено '+cash(total-due)+' · залишок '+cash(due),
+      'У середньому за місяць із даними '+cash(Math.round(total/rows.length)),
+      'Останній рахунок · '+latest.month+' · '+cash(Math.round(latest.total*100)));
+    if(previous){
+      const bill=KomunalkaInsights.billComparison(previous,latest);
+      if(bill){
+        lines.push('Зміна проти '+previous.month+' · '+signed(bill.delta));
+        for(const r of bill.rows.filter(r=>r.delta).slice(0,3)){
+          lines.push(r.label+' · '+signed(r.delta)+(r.tariffChanged?' · тариф змінився':'')+(r.modeChanged?' · змінився режим обліку':''));
+        }
+        if(bill.residual)lines.push('Без деталізації · '+signed(bill.residual));
+      }
+    }
+    const plan=addressPlan();
+    const limit=Math.round(KomunalkaBudget.limit(plan,latest.month)*100);
+    if(limit){
+      const gap=limit-Math.round(latest.total*100);
+      lines.push('Ліміт '+cash(limit)+(gap<0?' · перевищення ':' · запас ')+cash(Math.abs(gap)));
+    }
+    const services=KomunalkaInsights.serviceReview(rows,latest,10);
+    for(const r of services.filter(r=>r.tone!=='normal')){
+      lines.push(r.label+' · '+r.value+' '+r.unit+' · '+(r.change>0?'+':'')+r.change+'% проти медіани за '+r.count+' попередні виміри');
+    }
+    const best=services.filter(r=>r.saving>0).sort((a,b)=>b.saving-a.saving)[0];
+    if(best)lines.push('Найбільша розрахункова економія за зниження споживання на 10% · '+best.label+' · '+cash(best.saving)+' за тарифом '+latest.month);
+    const outlook=KomunalkaBudget.outlook(plan,rows,end);
+    if(outlook)lines.push('Оцінка на '+outlook.month+' · '+cash(outlook.expected)+' · ліміт '+cash(outlook.budget));
+    return {ready:true,text:lines.join('\n')};
+  }
+  _installBrief(){
+    const tools=document.querySelector('.ai-tools');
+    if(!tools)return;
+    const trigger=document.createElement('button');
+    trigger.type='button';trigger.id='aiBrief';trigger.textContent='Розбір витрат';
+    trigger.setAttribute('aria-haspopup','dialog');tools.prepend(trigger);
+    const dialog=document.createElement('dialog');
+    dialog.id='aiBriefDialog';dialog.setAttribute('aria-labelledby','briefTitle');
+    dialog.innerHTML=`
+      <div class="brief-head"><h2 id="briefTitle">Розбір витрат</h2><button type="button" id="briefClose" aria-label="Закрити">×</button></div>
+      <p id="briefHome"></p>
+      <div id="briefSpan" role="group" aria-label="Період аналізу">
+        <button type="button" data-span="3">3 міс.</button><button type="button" data-span="6">6 міс.</button><button type="button" data-span="12">12 міс.</button>
+      </div>
+      <div id="briefFigures" aria-live="polite"></div>
+      <label>Запит до AI<select id="briefTopic">
+        <option>Поясни зміну рахунку за послугами</option>
+        <option>Запропонуй три способи економії за моїми даними</option>
+        <option>Оціни ризик перевищення бюджету</option>
+      </select></label>
+      <p>Підсумок обчислено на пристрої. Кнопка нижче надішле зовнішньому AI лише вибраний запит і цей підсумок без назви адреси, нотаток та історії чату.</p>
+      <button type="button" class="bill-action" id="briefSend">Надіслати підсумок AI</button>
+      <p id="briefStatus" role="status"></p>`;
+    document.body.append(dialog);
+    const el=id=>dialog.querySelector('#brief'+id);
+    let scope,span,shown;
+    const update=n=>{
+      span=n;shown=this._brief(span);
+      el('Figures').textContent=shown.text;
+      for(const b of el('Span').children)b.setAttribute('aria-pressed',String(Number(b.dataset.span)===span));
+      el('Send').disabled=!shown.ready||this.isLoading;
+      el('Status').textContent='';
+    };
+    this.openBrief=()=>{
+      if(isGuest||this.isLoading)return;
+      this._refreshOwner();scope=this._scope();
+      el('Home').textContent=currentAddressSnapshot().name;
+      update(6);dialog.showModal();dialog.scrollTop=0;
+    };
+    trigger.onclick=this.openBrief;
+    el('Close').onclick=()=>dialog.close();
+    dialog.onclose=()=>{shown=null;el('Figures').textContent=el('Home').textContent='';};
+    el('Span').onclick=e=>{if(e.target.dataset.span&&scope===this._scope())update(Number(e.target.dataset.span));};
+    el('Send').onclick=()=>{
+      if(!shown?.ready||this.isLoading||isGuest)return;
+      if(scope!==this._scope()){dialog.close();return;}
+      if(shown.text!==this._brief(span).text){
+        update(span);el('Status').textContent='Дані змінилися. Перевірте оновлений підсумок перед надсиланням.';return;
+      }
+      const summary=shown.text,question=el('Topic').value;
+      dialog.close();
+      void this.sendMessage(question+' · '+span+' міс.',{billContext:'BRIEF\n'+summary});
+    };
+  }
   _owner() { return String((typeof sessionLogin !== 'undefined' && sessionLogin) || localStorage.getItem('k_login') || 'guest'); }
   _historyKey() { return `${AI_HISTORY_KEY}:${encodeURIComponent(this._owner())}`; }
   _consentKey() { return `k_ai_consent_v1:${encodeURIComponent(this._owner())}`; }
-  _refreshOwner() { const owner=this._owner();if(owner!==this.historyOwner){this.cancel();this.historyOwner=owner;this.history=this._loadHistory();this._syncContextControl();} }
+  _refreshOwner() { const owner=this._scope();if(owner!==this.historyOwner){this.cancel();const input=document.getElementById('aiInput');if(input)input.value='';this.historyOwner=owner;this.history=this._loadHistory();this._syncContextControl();} }
   _contextKey(){return `k_ai_context_v1:${encodeURIComponent(this._owner())}`;}
   _usesContext(){return localStorage.getItem(this._contextKey())==='yes';}
   _syncContextControl(){const control=document.getElementById('aiUseContext');if(control)control.checked=this._usesContext();}
@@ -55,8 +159,9 @@ class KomunalkaAI {
     this._chatToast('Історію очищено ✓');
   }
 
-  _buildSystemPrompt(billContext) {
+  _buildSystemPrompt(billContext='') {
     const base='Ти — універсальний AI-помічник у застосунку «Комуналка». Відповідай на будь-які запитання: про побут, навчання, програмування, творчість, тексти та інші теми. Відповідай мовою запиту, типово українською. Починай із прямої відповіді, а за потреби додавай пояснення, приклад або послідовність дій. Добирай рівень деталей під запит. Якщо для відповіді бракує важливого факту, явно назви припущення або постав коротке уточнення. Не вигадуй факти чи джерела і не стверджуй, що перевірив інформацію в інтернеті без пошуку. Використовуй дані комуналки лише для запитів, яким ці дані потрібні.';
+    if(billContext.startsWith('BRIEF\n'))return base+' Розбери лише наведені підсумки однієї квартири. Поясни основну зміну та її суму, далі конкретні дії. Не прирівнюй залишок до прострочення. Прогноз і економія є оцінками. Не домислюй причини чи відсутні місяці. Не перераховуй готові суми.\n'+billContext.slice(6);
     if(billContext)return base+' Поясни різницю між нарахованими сумами двох місяців. Суми й зміни вже розраховано. Не перераховуй їх, не вигадуй відсутні значення й не приписуй точний внесок тарифу або споживання, якщо його не визначено. Дані порівняння: '+billContext;
     if(!this._usesContext())return base+' Комунальні дані не надано. За потреби попроси користувача увімкнути їх або ввести потрібні числа.';
     const recs=typeof records!=='undefined'&&Array.isArray(records)?records:[],addrs=typeof addresses!=='undefined'?addresses:[];
@@ -78,12 +183,12 @@ class KomunalkaAI {
   async sendMessage(userText, {retry=false,billContext=''}={}) {
     if (!userText.trim() || this.isLoading) return;
     this._refreshOwner();
-    const owner=this._owner(),generation=++this.generation;
+    const owner=this._scope(),generation=++this.generation;
     if(!billContext&&this._usesContext()&&localStorage.getItem(this._consentKey())!=='yes'){
       const accepted=typeof showAppConfirm==='function'?await showAppConfirm('Для відповіді AI застосунок надішле ваш запит, назву поточної адреси, тарифи та підсумки останніх 6 місяців зовнішньому AI-провайдеру. Пароль, email постачальника й повна резервна копія не передаються.',{title:'Дозволити AI-аналіз?',confirmLabel:'Дозволити',icon:'🤖'}):confirm('Дозволити передавання підсумків комунальних даних AI-провайдеру?');
-      if(!accepted||this._owner()!==owner||generation!==this.generation)return false;localStorage.setItem(this._consentKey(),'yes');
+      if(!accepted||this._scope()!==owner||generation!==this.generation)return false;localStorage.setItem(this._consentKey(),'yes');
     }
-    if(this._owner()!==owner||generation!==this.generation)return false;
+    if(this._scope()!==owner||generation!==this.generation)return false;
     this.abort?.abort();
     this.abort = new AbortController();
     const latest=this.history.at(-1);
@@ -93,11 +198,11 @@ class KomunalkaAI {
     try {
       const apiMessages = [
         { role: 'system', content: this._buildSystemPrompt(billContext) },
-        ...(billContext?[{role:'user',content:userText}]:this.history.filter(m=>!m.billContext&&!m.billReply).slice(-AI_API_HISTORY).map(m=>({role:m.role,content:m.content}))),
+        ...(billContext?[{role:'user',content:userText}]:this.history.filter(m=>this._inScope(m)&&!m.billContext&&!m.billReply&&!m.brief&&Boolean(m.withContext)===this._usesContext()).slice(-AI_API_HISTORY).map(m=>({role:m.role,content:m.content}))),
       ];
       const payload={action:'ai_chat',messages:apiMessages,max_tokens:AI_MAX_TOKENS,temperature:0.4};
       const res=await secureFetch('POST',{},payload,{signal:this.abort.signal});
-      if(this._owner()!==owner||generation!==this.generation)return false;
+      if(this._scope()!==owner||generation!==this.generation)return false;
       const data = await res.json().catch(()=>({}));
       if (!res.ok || !data.success) {
         if(res.status===429)throw new Error('Досягнуто ліміту запитів. Спробуйте пізніше.');
@@ -108,12 +213,12 @@ class KomunalkaAI {
       const content = data.choices?.[0]?.message?.content;
       const reply = typeof content==='string'?content.trim():'';
       if (!reply) throw new Error('Відповідь порожня. Натисніть «Повторити запит».');
-      if(this._owner()!==owner||generation!==this.generation)return false;
+      if(this._scope()!==owner||generation!==this.generation)return false;
       const shortened=data.choices?.[0]?.finish_reason==='length'?'\n\nВідповідь скорочено.':'';
       this._addMsg('assistant',reply+shortened,billContext);
       return true;
     } catch (e) {
-      if(e.name==='AbortError'||this._owner()!==owner||generation!==this.generation)return false;
+      if(e.name==='AbortError'||this._scope()!==owner||generation!==this.generation)return false;
       const message=e instanceof TypeError?'Немає з’єднання з AI. Перевірте мережу й повторіть запит.':e.message;
       this._addMsg('error', `⚠️ ${message}`);
       return false;
@@ -124,8 +229,11 @@ class KomunalkaAI {
 
   _addMsg(role, content, billContext='') {
     if (role !== 'error') {
-      const message={role,content,ts:Date.now()};
-      if(billContext&&role==='user')message.billContext=billContext;
+      const message={role,content,ts:Date.now(),addressId:this._address(),withContext:this._usesContext()};
+      if(billContext&&role==='user'){
+        if(billContext.startsWith('BRIEF\n'))message.brief=true;
+        else message.billContext=billContext;
+      }
       if(billContext&&role==='assistant')message.billReply=true;
       this.history.push(message);
       this._saveHistory();
@@ -136,6 +244,7 @@ class KomunalkaAI {
 
   _setLoading(v) {
     this.isLoading = v;
+    const review=document.getElementById('aiBrief');if(review)review.disabled=v;
     const ind   = document.getElementById('aiTypingIndicator');
     const btn   = document.getElementById('aiSendBtn');
     const input = document.getElementById('aiInput');
@@ -148,7 +257,7 @@ class KomunalkaAI {
   }
 
   _syncRetry() {
-    const canRetry=!this.isLoading&&this.history.some(message=>message.role==='user');
+    const canRetry=!this.isLoading&&this.history.some(message=>message.role==='user'&&this._inScope(message));
     document.getElementById('aiRetryBtn')?.classList.toggle('hidden',!canRetry);
   }
 
@@ -165,8 +274,9 @@ class KomunalkaAI {
     this._syncRetry();
     const container = document.getElementById('aiMessagesList');
     if (!container) return;
-    if (!this.history.length) { container.innerHTML = this._emptyHTML(); return; }
-    container.innerHTML = this.history.map(m => this._msgHTML(m.role, m.content, m.ts)).join('');
+    const visible=this.history.filter(m=>m.addressId==null||this._inScope(m));
+    if (!visible.length) { container.innerHTML = this._emptyHTML(); return; }
+    container.innerHTML = visible.map(m => this._msgHTML(m.role, m.content, m.ts)).join('');
   }
 
   _renderMsg(role, content, ts) {
@@ -271,12 +381,14 @@ class KomunalkaAI {
   toggle() { this.isOpen ? this.close() : this.open(); }
 
   init() {
+    this._installBrief();
     for(const event of ['resize','scroll'])window.visualViewport?.addEventListener(event,()=>this._fitViewport());
     document.getElementById('aiUseContext')?.addEventListener('change',event=>localStorage.setItem(this._contextKey(),event.target.checked?'yes':'no'));
     document.getElementById('aiCancelBtn')?.addEventListener('click',()=>{this.cancel();this._chatToast('Запит скасовано');});
     document.getElementById('aiRetryBtn')?.addEventListener('click',()=>{
       this._refreshOwner();
-      const previous=this.history.findLast(m=>m.role==='user');
+      const previous=this.history.findLast(m=>m.role==='user'&&this._inScope(m));
+      if(previous?.brief)return this.openBrief?.();
       if(previous)void this.sendMessage(previous.content,{retry:true,billContext:typeof previous.billContext==='string'?previous.billContext.slice(0,2400):''});
     });
     document.getElementById('aiFabBtn')?.addEventListener('click',  () => this.toggle());
@@ -307,8 +419,8 @@ class KomunalkaAI {
     if (!input) return;
     const text = input.value.trim();
     if(!text||this.isLoading)return;
-    const owner=this._owner();input.value='';input.style.height='auto';
-    const sent=await this.sendMessage(text);if(!sent&&this._owner()===owner&&!input.value)input.value=text;
+    const owner=this._scope();input.value='';input.style.height='auto';
+    const sent=await this.sendMessage(text);if(!sent&&this._scope()===owner&&!input.value)input.value=text;
   }
 }
 
