@@ -19,3 +19,39 @@ test('independent records for the same billing month raise a conflict and keep b
  const local=clone(base),remote=clone(base);local.addresses[0].records=[{id:'device-a',month:'2026-10',total:100}];remote.addresses[0].records=[{id:'device-b',month:'2026-10',total:200}];store.stage(local);
  const state=store.initialize(remote,2);assert.ok(state.conflict.paths.some(path=>path.includes('2026-10')));assert.deepEqual(clone(state.local),local);assert.deepEqual(clone(state.conflict.remote),remote);
 });
+
+test('late success and conflict responses cannot erase a newer revision or unresolved conflict',async()=>{
+  for(const conflict of [false,true])for(const resolved of [false,true]){
+    const {api,storage,queue}=setup();
+    const a=api.create(storage,'owner'),b=api.create(storage,'owner');
+    a.initialize(snapshot(),1);
+    const edit=snapshot();edit.addresses[0].name='Local';a.stage(edit);
+    let release;
+    const pending=queue.createDrain(a,()=>new Promise(done=>{release=done;}))();
+    const remote=snapshot();remote.addresses[0].name='Remote';
+    assert.ok(b.initialize(remote,3).conflict);
+    if(resolved)b.resolve('remote');
+    const before=storage.getItem(b.key);
+    release(conflict?{conflict:true,remote:snapshot(),revision:2}:{success:true,revision:2});
+    const result=await pending;
+    assert.equal(storage.getItem(b.key),before);
+    assert.equal(!!result.conflict,!resolved);
+  }
+});
+test('failed acknowledgement stays retryable after reload and returned snapshots are isolated',async()=>{
+  const {api,storage,queue}=setup(),store=api.create(storage,'owner');
+  const initial=snapshot(),state=store.initialize(initial,1);
+  state.local.addresses[0].name='Changed';
+  assert.equal(state.base.addresses[0].name,'Дім');
+  assert.equal(initial.addresses[0].name,'Дім');
+  const staged=store.stage(state.local);
+  const write=storage.setItem;
+  storage.setItem=()=>{throw Error('QuotaExceededError');};
+  await assert.rejects(queue.createDrain(store,async()=>({success:true,revision:2}))(),/QuotaExceeded/);
+  storage.setItem=write;
+  const reopened=api.create(storage,'owner');
+  assert.equal(reopened.read().pending.id,staged.pending.id);
+  await queue.createDrain(reopened,async()=>({success:true,revision:2}))();
+  assert.equal(reopened.read().pending,null);
+  assert.equal(reopened.read().base.addresses[0].name,'Changed');
+});

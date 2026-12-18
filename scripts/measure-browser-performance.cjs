@@ -28,7 +28,24 @@ const percentile=(values,q)=>[...values].sort((a,b)=>a-b)[Math.ceil(values.lengt
      const readyMs=Math.round(performance.now()-start),startup=await page.evaluate(()=>({longTasks:window.__labLongTasks.length,blockingMs:Math.round(window.__labLongTasks.reduce((sum,duration)=>sum+Math.max(0,duration-50),0))}));
      const historyStart=performance.now();await page.locator('#btnTabHistory').click();await page.locator('#tabHistory').waitFor({state:'visible'});await page.locator('.rec-del').first().waitFor({state:'attached'});await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
      const historyMs=Math.round(performance.now()-historyStart),count=Number((await page.locator('#statsCount').textContent()).replace(/\D/g,''));assert.equal(count,records);assert.ok(await page.locator('.rec-del').count()<=50,'History renders a bounded first page');assert.deepEqual(errors,[]);
-     measurements.push({run:run+1,readyMs,historyMs,...startup});await context.close();
+     // Sample retained JS only after the timing window, not total process RAM.
+     const sample=async()=>{
+       await cdp.send('HeapProfiler.collectGarbage');
+       const {usedSize}=await cdp.send('Runtime.getHeapUsage');
+       return Math.round(usedSize/1024);
+     };
+     const historyKiB=await sample();
+     if(run===0){
+       for(let cycle=0;cycle<3;cycle++){
+         await page.locator('#btnTabDashboard').click();
+         await page.locator('#btnTabHistory').click();
+         await page.locator('#recordsList [data-toggle-details]').first().waitFor({state:'visible'});
+       }
+       await pause(600);
+       assert.deepEqual(errors,[]);
+       assert.ok(await page.locator('.rec-del').count()<=50);
+     }
+     measurements.push({run:run+1,readyMs,historyMs,historyKiB,...(run===0?{afterThreeCyclesKiB:await sample()}:{}),...startup});await context.close();
     }
     profiles.push({records,measurements,medianReadyMs:percentile(measurements.map(row=>row.readyMs),.5),maxReadyMs:Math.max(...measurements.map(row=>row.readyMs)),medianHistoryMs:percentile(measurements.map(row=>row.historyMs),.5),maxHistoryMs:Math.max(...measurements.map(row=>row.historyMs))});
    }finally{server.kill('SIGTERM');if(server.exitCode===null)await new Promise(resolve=>server.once('exit',resolve));await fs.writeFile('test-results/performance-fixture-'+records+'.log',log);}
