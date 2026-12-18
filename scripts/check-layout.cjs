@@ -142,6 +142,20 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
  assert.ok(await p.locator('#historyResults').isVisible());
  await p.locator('#openPayments').click();
  await p.locator('#paymentsView').waitFor();
+ await p.locator('#paymentReport summary').click();
+ const options=await p.locator('#paymentFrom option').count();
+ if(options>1){
+   await p.locator('#paymentFrom').selectOption({index:1});
+   await p.locator('#paymentTo').selectOption({index:1});
+   assert.equal(await p.locator('#paymentTotals dd').count(),3);
+   if(width===390&&theme==='light'){
+     const [download]=await Promise.all([p.waitForEvent('download'),p.locator('#paymentCSV').click()]);
+     assert.match(fs.readFileSync(await download.path(),'utf8'),/Разом/);
+   }
+   await audit('period-report');
+   await p.locator('#paymentClear').click();
+ }
+ await p.locator('#paymentReport summary').click();
  const firstPayment=p.locator('#paymentRows summary').first();
  if(await firstPayment.count()){
    await firstPayment.click();
@@ -150,6 +164,7 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
  await audit('payments');
  await p.locator('#paymentQuery').fill('NO_MATCH_987654321');
  assert.equal(await p.locator('#paymentRows details').count(),0);
+ assert.ok(await p.locator('#paymentCSV').isDisabled());
  await p.locator('#paymentQuery').fill('');
  for(const mode of ['part','ref','full']){
    const button=p.locator('#paymentModes [data-mode='+mode+']');

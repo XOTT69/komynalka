@@ -368,12 +368,20 @@
 <button id="openPayments" type="button"><i class="fa-solid fa-receipt" aria-hidden="true"></i> Оплати й квитанції <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
 <dialog id="paymentsView" aria-labelledby="paymentsTitle">
   <header><h3 id="paymentsTitle">Оплати й квитанції</h3><form method="dialog"><button aria-label="Закрити">×</button></form></header>
-  <p>За всі періоди цієї адреси. Суми та реквізити зі збережених рахунків.</p>
+  <p>Суми та реквізити зі збережених рахунків цієї адреси.</p>
   <input type="search" id="paymentQuery" placeholder="Номер, дата, сума" aria-label="Пошук за номером квитанції, датою, місяцем чи сплаченою сумою" autocomplete="off" autofocus>
   <div role="group" aria-label="Вибір оплат" id="paymentModes">
     <button type="button" data-mode="all">Усі</button><button type="button" data-mode="full">Сплачено</button>
     <button type="button" data-mode="part">Частково</button><button type="button" data-mode="ref">З номером</button>
   </div>
+  <details id="paymentReport">
+    <summary>Звіт за період</summary>
+    <p>Виберіть місяці рахунків. Звіт враховує пошук і фільтр оплат.</p>
+    <div><label>Від<select id="paymentFrom"></select></label><label>До<select id="paymentTo"></select></label></div>
+    <dl id="paymentTotals"></dl>
+    <button type="button" id="paymentCSV">Завантажити CSV</button>
+    <button type="button" id="paymentClear">Скинути період</button>
+  </details>
   <p id="paymentCount" role="status"></p>
   <div id="paymentRows"></div>
   <button type="button" id="morePayments">Показати ще</button>

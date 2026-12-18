@@ -616,3 +616,14 @@ dialog[open] {max-inline-size:calc(100vw - 20px);max-block-size:92dvh;overscroll
 #paymentRows details[open] summary {border-bottom:1px solid var(--ui-line);}
 #paymentRows b {color:var(--ui-success);}
 #morePayments {margin-top:10px;width:100%;}
+
+#paymentReport {margin-top:12px;padding:0 12px;border-radius:18px;border:1px solid var(--curve-edge);}
+#paymentReport summary {cursor:pointer;padding:12px 0;color:var(--brand);font-weight:650;line-height:1.45;}
+#paymentReport>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:8px;}
+#paymentReport label {display:grid;gap:4px;font-size:.875rem;}
+#paymentReport select {background:var(--ui-soft);color:var(--ui-text);font-size:1rem;min-width:0;width:100%;padding:8px;min-height:44px;border-radius:14px;}
+#paymentTotals {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin:14px 0;font-size:.875rem;}
+#paymentTotals dd {text-align:right;font-weight:650;font-variant-numeric:tabular-nums;}
+#paymentReport button {width:100%;margin-bottom:8px;}
+#paymentReport #paymentCSV {background:var(--action-bg);color:var(--action-text);}
+#paymentCSV:disabled {opacity:.55;}
