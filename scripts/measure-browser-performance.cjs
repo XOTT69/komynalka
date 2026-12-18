@@ -39,7 +39,7 @@ const percentile=(values,q)=>[...values].sort((a,b)=>a-b)[Math.ceil(values.lengt
        for(let cycle=0;cycle<3;cycle++){
          await page.locator('#btnTabDashboard').click();
          await page.locator('#btnTabHistory').click();
-         await page.locator('.rec-del').first().waitFor();
+         await page.locator('#recordsList [data-toggle-details]').first().waitFor({state:'visible'});
        }
        await pause(600);
        assert.deepEqual(errors,[]);
