@@ -58,9 +58,18 @@ test('calculator follows selected month, resets on address change and leaves rec
    w.KomunalkaAnalytics.render();
    const sum=()=>$('usageResults').querySelector('.bill-total strong').textContent;
    assert.match(sum(),/^60 /);assert.match($('usageResults').textContent,/крани/);
+   assert.match($('usageOutlook').textContent,/Прогноз/);
+   assert.match($('usageResults').querySelector('.usage-after').textContent,/540/);
+   $('usageChoices').querySelector('input').click();
+   assert.match($('usageResults').textContent,/Оберіть хоча б одну/);
+   assert.equal($('usageResults').querySelector('.usage-after'),null);
+   $('usageChoices').querySelector('input').click();
    $('usageRates').querySelector('[data-rate="20"]').click();assert.match(sum(),/^120 /);
    $('billSelectedPeriod').value='1';$('billSelectedPeriod').dispatchEvent(new w.Event('change'));
    assert.match(sum(),/^60 /);assert.doesNotMatch($('usageResults').textContent,/крани/);
+   w.records=[...records,{...water('2024-01',8),total:240,id:'past'}];
+   w.KomunalkaAnalytics.render();
+   assert.match($('usageOutlook').textContent,/Зміна за рік.*60.*Торік 240/);
    w.currentAddressId=2;w.records=[];w.KomunalkaAnalytics.render();
    assert.equal($('usageReview').hidden,true);assert.equal($('usageResults').textContent,'');
    assert.equal(JSON.stringify(records),original);

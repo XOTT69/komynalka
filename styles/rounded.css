@@ -1,0 +1,82 @@
+/* Shared geometry. The layer takes precedence over legacy important radii
+   without overriding control sizes, positioning or visibility. */
+:root {
+  --curve-control: 18px;
+  --curve-panel: 26px;
+  --curve-sheet: 30px;
+  --curve-pill: 999px;
+  --curve-edge: color-mix(in srgb, var(--ui-line,#dfe7ef) 75%, transparent);
+  --curve-lift: 0 6px 22px rgb(12 34 65 / .055), inset 0 1px 0 rgb(255 255 255 / .16);
+}
+html.dark { --curve-lift: 0 7px 24px rgb(0 0 0 / .14),inset 0 1px 0 rgb(255 255 255 / .06); }
+@layer geometry {
+  :is(button,[role=button],.public-button,.auth-link,input[type=submit],input[type=button],input[type=reset],a[class*="rounded"],a[class*="btn"]) {
+    border-radius: var(--curve-pill) !important;
+  }
+  :is(select,textarea,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=hidden],[type=submit],[type=button],[type=reset]),.premium-input) {
+    border-radius: var(--curve-control) !important;
+  }
+  :is(.settings-link,.provider-month-row,.overview-link,.settings-icon,.task-icon,.card-icon,.meter-heading .w-11,.nav-btn,button:has(small),.bill-total,.preview-row,.provider-delivery-confirm,.plan-stats div,#analyticsMonthDetail,#inboxList button) {
+    border-radius: var(--curve-control) !important;
+  }
+  :is(.premium-card,.meter-card,.provider-card,.dashboard-summary,.analytics-forecast,.public-card,.preview-balance,.auth-card,.settings-menu,.entry-review,.shadow-premium,#energyDialog section,#rentDialog section,#energyStations details) {
+    border-radius: var(--curve-panel) !important;
+  }
+  :is(dialog,#aiPanelInner,#addressModalContent,#welcomeTooltip>div) { border-radius: var(--curve-sheet) !important; }
+  :is(.theme-controls>div,#usageRates,.entry-savebar) { border-radius: var(--curve-panel) !important; }
+  #tabSettings .settings-menu {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  #tabSettings .settings-link {
+    border: 1px solid var(--curve-edge) !important;
+    border-radius: 22px !important;
+  }
+  #bottomNav .nav-btn { border-radius: 22px !important; }
+  @media (max-width:999px) {
+    #appScreen #bottomNav {
+      border-radius: 28px 28px 0 0 !important;
+      box-shadow: 0 -5px 25px rgb(15 32 58 / .07), inset 0 1px 0 var(--curve-edge) !important;
+    }
+    @media (prefers-reduced-transparency:reduce) {
+      #appScreen #bottomNav {
+        background: var(--ui-surface) !important;
+        -webkit-backdrop-filter:none !important;
+        backdrop-filter:none !important;
+      }
+    }
+  }
+}
+#tabSettings .settings-menu:not(.hidden):not([hidden]) { display:grid;gap:10px; }
+#tabSettings .settings-link { min-width:0; background:var(--ui-surface);box-shadow:var(--curve-lift); }
+#tabSettings .settings-link:hover { background:var(--brand-light); }
+#tabSettings .settings-link small { line-height:1.4; }
+#tabSettings .settings-icon { box-shadow:inset 0 1px 0 rgb(255 255 255 / .14); }
+#bottomNav .nav-btn[aria-current=page] { box-shadow: inset 0 0 0 1px var(--brand-border); }
+#appScreen :is(.dashboard-summary,.analytics-forecast,.meter-card),.public-card { box-shadow:var(--curve-lift); }
+:where(button,select,input,textarea,a,summary,[role=button]):focus-visible {
+  outline:3px solid var(--brand,#426db2);outline-offset:2px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.settings-link,.nav-btn,.public-button,#usageRates button,dialog button):active:not(:disabled) { scale:.975; }
+}
+#usageReview { font-variant-numeric:tabular-nums;overflow-wrap:anywhere; }
+#usageOutlook:not(:empty) { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:8px;margin:14px 0; }
+#usageOutlook div { display:grid;align-content:start;gap:5px;background:var(--ui-soft);border-radius:18px;padding:14px; }
+#usageOutlook span,#usageOutlook small { font-size:.82rem;color:var(--ui-muted);line-height:1.4; }
+#usageOutlook b { font-size:1.15rem;color:var(--ui-text);letter-spacing:-.02em; }
+#usageChoices { min-width:0;padding:0;border:0;margin:16px 0 0; }
+#usageChoices legend { font-weight:650;font-size:.94rem;margin-bottom:8px; }
+#usageChoices div { display:flex;gap:6px;flex-wrap:wrap; }
+#usageChoices label { display:flex;gap:7px;align-items:center;padding:8px 13px;min-height:44px;border-radius:999px;border:1px solid var(--ui-line);font-size:.86rem;cursor:pointer; }
+#usageChoices input { width:17px;height:17px;accent-color:var(--brand); }
+#usageChoices label:has(:checked) { color:var(--brand);background:var(--brand-light);border-color:var(--brand-border); }
+#usageReview #usageRates { background:var(--ui-soft);padding:4px;gap:3px; }
+#usageRates button[aria-pressed=false] { background:transparent;color:var(--ui-text); }
+#usageReview #usageRates button[aria-pressed=true] { color:var(--action-text);background:var(--action-bg);box-shadow:var(--curve-lift); }
+#usageReview .bill-total { padding:16px;background:var(--ui-success-soft);color:var(--ui-success); }
+#usageReview .bill-total strong { font-size:1.45rem;letter-spacing:-.025em; }
+#usageReview .usage-after { margin:12px 0 6px; }
+#usageReview .usage-alert { display:grid;gap:8px;margin:12px 0;padding:14px;border-radius:18px;background:var(--ui-warning-soft);color:var(--ui-warning);font-size:.9rem;line-height:1.5; }

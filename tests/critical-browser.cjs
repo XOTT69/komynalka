@@ -9,7 +9,7 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
  const browser=await playwright[engine].launch({headless:true});
  try{
   for(const width of [390,1440]){
-   const context=await browser.newContext({viewport:{width,height:844}}),page=await context.newPage(),errors=[];
+   const context=await browser.newContext({viewport:{width,height:844},colorScheme:width===390?'dark':'light'}),page=await context.newPage(),errors=[];
    page.on('pageerror',error=>errors.push(error.message));
    // Clipboard permissions differ across engines. This checks our resulting UI,
    // while a manual browser check covers the actual clipboard permission flow.
@@ -103,11 +103,22 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    assert.ok(await page.locator('#swipeContainer').evaluate(element=>element.scrollWidth<=element.clientWidth+2));
    await fs.mkdir('test-results',{recursive:true});await page.screenshot({path:`test-results/critical-${engine}-${width}.png`});
    await page.locator('#btnTabSettings').click();
+   assert.equal(await page.locator('html').evaluate(root=>root.classList.contains('dark')),width===390);
+   const radius=selector=>page.locator(selector).first().evaluate(e=>parseFloat(getComputedStyle(e).borderTopLeftRadius));
+   assert.ok(await radius('#energyOpen')>=18);
+   assert.ok(await radius('#btnTabAnalytics')>=18);
+   await page.locator('#btnTabAnalytics').click();
+   await page.locator('#usageReview').waitFor({state:'attached'});
+   assert.ok(await radius('#usageRates button')>=22);
+   assert.ok(await page.locator('#swipeContainer').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+   await page.locator('#btnTabSettings').click();
    await page.locator('#energyOpen').click();
    const energy=page.locator('#energyDialog');
    const devices=energy.locator('#energyDevices > section');
    await energy.waitFor({state:'visible'});
    await energy.locator('#energyAdd').click();
+   assert.ok(await radius('#energyDialog input[name=wh]')>=16);
+   assert.ok(await radius('#energySave')>=22);
    const added=devices.last();
    await added.locator('[name=name]').fill('Світло');
    await added.locator('[name=watts]').fill('26');
