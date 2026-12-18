@@ -243,14 +243,18 @@
       </details>
     </section>
     <section id="monthlyTasks" class="monthly-tasks" aria-labelledby="monthlyTasksTitle">
-      <div class="section-heading"><h3 id="monthlyTasksTitle">Справи місяця</h3><span id="monthlyTasksCount" class="sr-only"></span></div>
+      <div class="section-heading"><h3 id="monthlyTasksTitle">Справи місяця</h3><span id="monthlyTasksCount" aria-hidden="true"></span></div>
       <div id="monthlyTasksList"></div>
       <p id="dashMonthStatus" class="sr-only"></p>
       <p id="monthlyTasksProgressText" class="sr-only" role="status"></p>
     </section>
-  </div><button type="button" id="overviewAnalyticsLink" class="overview-link"><span><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> Аналітика витрат</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
-
-  <button type="button" id="monthlySummaryOpen" class="overview-link"><span><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Підсумок місяця</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+  </div>
+  <nav class="home-tools" aria-label="Інструменти для дому">
+    <button type="button" id="monthlySummaryOpen" aria-label="Підсумок місяця"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Підсумок місяця</span></button>
+    <button type="button" id="overviewAnalyticsLink"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i><span>Аналітика витрат</span></button>
+    <button type="button" id="dashSavings"><i class="fa-solid fa-leaf" aria-hidden="true"></i><span>Економія</span></button>
+    <button type="button" id="dashEnergy" aria-haspopup="dialog"><i class="fa-solid fa-bolt" aria-hidden="true"></i><span>Енергетика</span></button>
+  </nav>
   <button id="dashDebtCard" type="button" class="outstanding-link hidden" aria-label="Переглянути неоплачені записи">
     <span class="outstanding-icon"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span>
     <span class="outstanding-copy"><span>Залишок за інші місяці</span><strong id="dashDebt">0 ₴</strong><small id="dashDebtMonths"></small></span>

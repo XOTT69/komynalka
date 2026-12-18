@@ -80,3 +80,81 @@ html.dark { --curve-lift: 0 7px 24px rgb(0 0 0 / .14),inset 0 1px 0 rgb(255 255 
 #usageReview .bill-total strong { font-size:1.45rem;letter-spacing:-.025em; }
 #usageReview .usage-after { margin:12px 0 6px; }
 #usageReview .usage-alert { display:grid;gap:8px;margin:12px 0;padding:14px;border-radius:18px;background:var(--ui-warning-soft);color:var(--ui-warning);font-size:.9rem;line-height:1.5; }
+
+/* Home: the current bill and its primary action stay together. */
+#tabDashboard .balance-panel {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-radius:0 0 24px 24px;
+  background:radial-gradient(ellipse at 96% 2%,#5479ea,transparent 63%),linear-gradient(135deg,#152c83,#264fc5);
+  font-variant-numeric:tabular-nums;
+}
+#tabDashboard .balance-panel::before {
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  width:17rem;height:17rem;right:-9rem;top:-8rem;border:1px solid rgb(255 255 255 / .16);
+  border-radius:50%;box-shadow:0 0 0 28px rgb(255 255 255 / .035),0 0 0 64px rgb(255 255 255 / .035);
+}
+#tabDashboard .summary-topline { padding-right:0;justify-content:space-between; }
+#tabDashboard #dashBalance { font-weight:750;letter-spacing:-.038em;line-height:1.16; }
+#tabDashboard #paymentProgress { font-size:.82rem; }
+#tabDashboard #paidRatio { height:8px; }
+#tabDashboard .summary-split { border-top:none;gap:8px;padding-top:4px; }
+#tabDashboard .summary-split>div {
+  padding:10px 12px;border-radius:17px;background:rgb(7 21 75 / .21);
+  box-shadow:inset 0 0 0 1px rgb(255 255 255 / .12);overflow-wrap:anywhere;
+}
+#tabDashboard .summary-split .summary-label { font-size:.81rem;letter-spacing:normal;color:#edf3ff; }
+#tabDashboard #dashPaid { color:#a1ffe5; }
+#tabDashboard #dashAddBtn { min-height:48px;box-shadow:0 5px 14px rgb(20 63 165 / .14); }
+#tabDashboard #monthlyTasks {
+  background:var(--ui-surface);border:1px solid var(--curve-edge);box-shadow:var(--curve-lift);
+  border-radius:var(--curve-panel);padding:16px clamp(12px,3vw,20px) 8px;
+}
+#monthlyTasks .section-heading { display:flex;align-items:center;justify-content:space-between;gap:8px; }
+#tabDashboard #monthlyTasksCount {
+  display:inline-flex;align-items:center;white-space:nowrap;padding:5px 11px;
+  font-size:.83rem;line-height:1.35;font-weight:700;font-variant-numeric:tabular-nums;
+  color:var(--brand);background:var(--brand-light);border-radius:var(--curve-pill);
+}
+#tabDashboard .task-done .task-icon { color:var(--ui-success);background:var(--ui-success-soft); }
+#tabDashboard .task-action { min-height:44px; }
+#tabDashboard .home-tools {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+}
+@layer geometry {
+  #tabDashboard .home-tools button,#tabDashboard .dash-bill-change,#tabDashboard .outstanding-link {
+    border-radius:21px !important;
+  }
+}
+#tabDashboard .home-tools button {
+  --tint:var(--brand);--well:var(--brand-light);
+  display:flex;align-items:center;gap:10px;text-align:left;min-width:0;min-height:72px;
+  padding:12px;background:var(--ui-surface);border:1px solid var(--curve-edge);box-shadow:var(--curve-lift);
+  color:var(--ui-text);font-size:.92rem;line-height:1.25;font-weight:650;overflow-wrap:anywhere;
+}
+#tabDashboard .home-tools i {
+  display:grid;place-items:center;width:40px;height:40px;flex:none;
+  border-radius:50%;font-size:1.06rem;background:var(--well);color:var(--tint);
+}
+#tabDashboard .home-tools #dashSavings { --well:var(--ui-success-soft);--tint:var(--ui-success); }
+#tabDashboard .home-tools #dashEnergy { --well:var(--ui-warning-soft);--tint:var(--ui-warning); }
+#tabDashboard .home-tools #overviewAnalyticsLink { --well:#f1ecff;--tint:#6940c7; }
+.dark #tabDashboard .home-tools #overviewAnalyticsLink { --well:#392d58;--tint:#d0bbff; }
+@media (hover:hover) {
+  #tabDashboard .home-tools button:hover { border-color:var(--brand-border);background:var(--ui-soft); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .home-tools button { transition:scale .16s ease,background-color .16s ease; }
+  .home-tools button:active { scale:.97; }
+}
+@media (min-width:820px) {
+  #tabDashboard .home-tools {grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@media (max-width:420px) {
+  #tabDashboard .home-tools button { flex-direction:column;align-items:flex-start;gap:8px;font-size:.86rem; }
+  #tabDashboard .summary-split>div {padding:9px 8px;}
+  #tabDashboard .month-task {gap:7px;}
+}
+#usageReview {scroll-margin-top:14px;}
+#usageTitle:focus-visible {outline:2px solid var(--brand);outline-offset:4px;border-radius:6px;}
