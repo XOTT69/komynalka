@@ -112,6 +112,13 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    await added.locator('[name=name]').fill('Світло');
    await added.locator('[name=watts]').fill('26');
    await added.locator('[name=hours]').fill('4,5');
+   await energy.locator('#energyAddStation').click();
+   const station=energy.locator('#energyStations details').last();
+   await station.locator('[name=wh]').fill('268,8');
+   await station.locator('[name=limit]').fill('500');
+   const comparison=energy.locator('#energyComparison section');
+   assert.match(await comparison.first().textContent(),/Вистачить/);
+   assert.match(await comparison.last().textContent(),/Бракує/);
    await energy.locator('#energySave').click();
    assert.match(await energy.locator('#energyStatus').textContent(),/збережено/);
    assert.ok(await energy.evaluate(d=>d.scrollWidth<=d.clientWidth+2));

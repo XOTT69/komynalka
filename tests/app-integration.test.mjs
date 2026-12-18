@@ -974,6 +974,23 @@ test('energy plans persist per address without changing bills',async()=>{
    assert.equal(JSON.parse(p.storage()['komynalka_account_v1:anna']).local.accountSettings.energy['address:home'].devices[0].hours,4.5);
    el('Close').click();p.w.selectAddress('office');open();assert.equal(field('name'),null);
    el('Close').click();p.w.selectAddress('home');open();assert.equal(field('name').value,'Світло');
+   const cost=el('Cost').textContent;
+   el('AddStation').click();
+   assert.equal(el('Cost').textContent,cost);
+   assert.match(el('Comparison').firstChild.textContent,/Вистачить/);
+   el('Save').click();assert.match(el('Status').textContent,/Перевірте/);
+   const second=el('Stations').lastChild;
+   second.querySelector('[name=stationName]').value='Мала';
+   second.querySelector('[name=wh]').value='268,8';
+   second.querySelector('[name=limit]').value='500';
+   el('Save').click();assert.match(el('Status').textContent,/збережено/);
+   await p.w.syncToCloud();el('Close').click();open();
+   assert.equal(el('Stations').children.length,2);
+   assert.match(el('Comparison').lastChild.textContent,/Мала.*Бракує/);
+   el('Stations').firstChild.querySelector('button').click();
+   el('Save').click();await p.w.syncToCloud();el('Close').click();open();
+   assert.equal(field('wh').value,'268.8');assert.equal(el('Stations').children.length,1);
+   assert.equal(JSON.stringify(p.w.currentAddressSnapshot()),before);
    assert.deepEqual(p.errors,[]);
  }finally{p.close();}
 });
