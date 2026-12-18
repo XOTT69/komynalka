@@ -105,10 +105,13 @@ if(!['chromium','webkit','firefox'].includes(engine))throw new Error('Unsupporte
    await page.locator('#btnTabSettings').click();
    await page.locator('#energyOpen').click();
    const energy=page.locator('#energyDialog');
+   const devices=energy.locator('#energyDevices > section');
+   const existing=await devices.count();
    await energy.locator('#energyAdd').click();
-   await energy.locator('[name=name]').fill('Світло');
-   await energy.locator('[name=watts]').fill('26');
-   await energy.locator('[name=hours]').fill('4,5');
+   const added=devices.nth(existing);
+   await added.locator('[name=name]').fill('Світло');
+   await added.locator('[name=watts]').fill('26');
+   await added.locator('[name=hours]').fill('4,5');
    await energy.locator('#energySave').click();
    await energy.locator('#energyStatus').filter({hasText:'збережено'}).waitFor();
    assert.ok(await energy.evaluate(d=>d.scrollWidth<=d.clientWidth+2));
