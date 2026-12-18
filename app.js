@@ -1006,7 +1006,14 @@ const ACHIEVEMENT_HINTS = { 'first_record':'Збережіть перший ро
 
 function getStreak(recs) { if(!recs.length) return 0; const sorted=[...recs].sort((a,b)=>new Date(b.month)-new Date(a.month)); let streak=1; for(let i=0;i<sorted.length-1;i++){const[y1,m1]=sorted[i].month.split('-').map(Number);const[y2,m2]=sorted[i+1].month.split('-').map(Number);if((y1*12+m1)-(y2*12+m2)===1)streak++;else break;} return streak; }
 function checkSaverAchievement(recs) { if(recs.length<4) return false; const s=[...recs].sort((a,b)=>new Date(b.month)-new Date(a.month)); return s[0].total<s[1].total&&s[1].total<s[2].total; }
-function checkBudgetAchievement(recs) { const budget=parseFloat(accountStorage.getItem('k_budget'))||0; if(!budget||recs.length<3) return false; const s=[...recs].sort((a,b)=>new Date(b.month)-new Date(a.month)).slice(0,3); return s.every(r=>r.total<=budget); }
+function addressPlan(){return KomunalkaBudget.read(activeSettings,currentAddressId);}
+function checkBudgetAchievement(recs) {
+  const plan=addressPlan(),recent=[...recs].sort((a,b)=>b.month.localeCompare(a.month)).slice(0,3);
+  return recent.length===3&&new Set(recent.map(r=>r.month)).size===3&&recent.every(r=>{
+    const limit=KomunalkaBudget.limit(plan,r.month);
+    return limit>0&&r.total<=limit;
+  });
+}
 function checkNightOwl(recs) { if(!recs.length) return false; const last=[...recs].sort((a,b)=>new Date(b.month)-new Date(a.month))[0]; const n=recordUsage(last,'nPrev','nCur'),d=recordUsage(last,'dPrev','dCur'),t=n+d; return t>0&&(n/t)>=0.7; }
 function getUnlockedAchievements() { return ACHIEVEMENTS.filter(a=>a.check(records)); }
 
@@ -1503,15 +1510,29 @@ function renderMonthMiniWidget(curRec, curMonth) {
 
 function renderBudgetProgress(curRec) {
   const budgetEl=$('budgetProgressCard'); if(!budgetEl) return;
-  const budget=parseFloat(accountStorage.getItem('k_budget'))||0;
-  if(!budget){budgetEl.classList.add('hidden');return;} budgetEl.classList.remove('hidden');
-  const spent=curRec?curRec.total:0,percent=Math.min((spent/budget)*100,100),remaining=Math.max(budget-spent,0),isOver=spent>budget;
-  if($('budgetSpent'))$('budgetSpent').textContent=fmt.format(spent);
-  if($('budgetLimit'))$('budgetLimit').textContent=fmt.format(budget);
-  if($('budgetRemaining')){$('budgetRemaining').textContent=isOver?`Перевищено на ${fmt.format(spent-budget)} ₴`:`Залишок: ${fmt.format(remaining)} ₴`;$('budgetRemaining').className=`text-[10px] font-bold ${isOver?'text-red-500':'text-green-600'}`;}
+  const plan=addressPlan(),month=getMonthKey(),budget=KomunalkaBudget.limit(plan,month);
+  budgetEl.classList.toggle('hidden',isGuest||!budget);
+  if(isGuest||!budget)return;
+  const duplicate=records.filter(r=>r.month===month).length>1;
+  const valid=!duplicate&&KomunalkaModel.nonnegative(curRec?.total);
+  const spent=valid?Number(curRec.total):0,percent=spent/budget*100,isOver=spent>budget;
+  $('budgetSpent').textContent=valid?fmt.format(spent):'—';
+  $('budgetLimit').textContent=fmt.format(budget);
+  $('budgetRemaining').textContent=!valid?(duplicate?'Перевірте дублікати':'Ще немає нарахувань'):
+    (isOver?'Перевищено на ':'Залишилося ')+fmt.format(Math.abs(budget-spent))+' ₴';
+  $('budgetRemaining').className='text-[10px] font-bold '+(isOver?'text-red-500':'text-slate-500');
   const bar=$('budgetBar');
-  if(bar){bar.style.width=`${percent}%`;bar.className=`h-full rounded-full transition-all duration-700 ${isOver?'bg-gradient-to-r from-red-400 to-red-600':percent>80?'bg-gradient-to-r from-orange-400 to-orange-500':'bg-gradient-to-r from-brand to-blue-500'}`;}
-  if($('budgetPercent'))$('budgetPercent').textContent=`${Math.round(percent)}%`;
+  bar.style.width=Math.min(100,percent)+'%';
+  bar.className='h-full rounded-full transition-all duration-700 '+(isOver?'bg-red-500':'bg-brand');
+  $('budgetPercent').textContent=valid?Math.round(percent)+'%':'—';
+  let notice=$('budgetOutlook');
+  if(!notice){
+    notice=document.createElement('button');notice.id='budgetOutlook';notice.type='button';
+    notice.onclick=()=>{switchTab('tabAnalytics');loadOptionalModule('analytics').then(()=>window.KomunalkaAnalytics.openPlan()).catch(()=>{});};
+    budgetEl.append(notice);
+  }
+  const forecast=KomunalkaBudget.outlook(plan,records,month);
+  notice.textContent=forecast?.excess>0?'Наступного місяця можливе перевищення на '+fmt.format(forecast.excess/100)+' ₴ · Переглянути план':'Переглянути фінансовий план →';
 }
 
 function renderDonutChart(curRec) {
@@ -2056,11 +2077,16 @@ $('reminderTime')?.addEventListener('change',function(){
 });
 
 $('saveSettingsBtn')?.addEventListener('click',()=>{
+  const field=$('budgetInput');
+  if(field&&(!field.validity.valid||Number(field.value)<0)){field.reportValidity();return;}
   const nextTariffs=readTariffInputs();if(!nextTariffs)return;if(customServices.some(service=>!service.archivedAt&&service.defaultSum!==''&&service.defaultSum!=null&&!KomunalkaModel.nonnegative(service.defaultSum))){showToast('Суми послуг мають бути невід’ємними числами','⚠️');return;}tariffs=nextTariffs;
   prefs={...prefs,showWater:$('prefWater')?.checked,showHotWater:$('prefHotWater')?.checked,showElectro:$('prefElectro')?.checked,showGas:$('prefGas')?.checked,electroTwoZone:$('prefElectroTwoZone')?.checked,electroWinter:$('prefElectroWinter')?.checked,remindersEnabled:$('prefReminders')?.checked,remWaterStart:parseInt($('remWaterStart')?.value)||1,remWaterEnd:parseInt($('remWaterEnd')?.value)||5,remElectroStart:parseInt($('remElectroStart')?.value)||28,remElectroEnd:parseInt($('remElectroEnd')?.value)||3,remGasStart:parseInt($('remGasStart')?.value)||1,remGasEnd:parseInt($('remGasEnd')?.value)||5,familyRole:$('familyRoleSelect')?.value||getFamilyRole()};
   customServices=customServices.filter(s=>KomunalkaServices.isArchived(s)||String(s.name||'').trim()!=="");
   const budgetVal = parseFloat($('budgetInput')?.value);
-  accountStorage.setItem('k_budget', Number.isFinite(budgetVal) && budgetVal > 0 ? String(budgetVal) : '');
+  if(canEditData()&&(budgetVal||0)!==addressPlan().base){
+    activeSettings=KomunalkaBudget.write(activeSettings,currentAddressId,budgetVal||0);
+    renderBudgetProgress(records.find(r=>r.month===getMonthKey()));
+  }
   addChangeLog('tariffs_saved');
   syncToCloud();applyPreferences();renderCalcCustomServices();calculatePreview();updateSmartBadges();checkReminders();
   renderChangeLog();
@@ -2327,7 +2353,7 @@ $('forgetDeviceBtn')?.addEventListener('click',async()=>{if(confirm('Прибр�
 
 // =================== TIPS ===================
 function getConsumptionTrend(type,months=6){const sorted=[...records].sort((a,b)=>new Date(b.month)-new Date(a.month)).slice(0,months);if(sorted.length<2)return null;const values=sorted.map(r=>{switch(type){case 'water':return recordUsage(r,'wPrev','wCur');case 'electro':return recordUsage(r,'dPrev','dCur')+recordUsage(r,'nPrev','nCur');case 'gas':return recordUsage(r,'gPrev','gCur');default:return r.total;}}).reverse();const first=values.slice(0,Math.ceil(values.length/2)),second=values.slice(Math.ceil(values.length/2));const avgF=first.reduce((a,b)=>a+b,0)/first.length,avgS=second.reduce((a,b)=>a+b,0)/second.length;if(avgF===0)return 0;return Math.round(((avgS-avgF)/avgF)*100);}
-function getSmartTips(){const tips=[];if(records.length>=3){const wT=getConsumptionTrend('water');if(wT&&wT>20)tips.push({emoji:'💧',text:`Споживання води зросло на ${wT}%. Звірте показники та період обліку.`});const eT=getConsumptionTrend('electro');if(eT&&eT>20)tips.push({emoji:'⚡',text:`Електрика +${eT}%. Звірте показники та звичне споживання.`});if(eT&&eT<-10)tips.push({emoji:'🎉',text:`Електрика -${Math.abs(eT)}%! Чудова економія!`});}const budget=parseFloat(accountStorage.getItem('k_budget'))||0;if(budget&&records.length>0){const last=[...records].sort((a,b)=>new Date(b.month)-new Date(a.month))[0];if(last.total>budget*1.2)tips.push({emoji:'⚠️',text:`Перевищили бюджет на ${Math.round(((last.total-budget)/budget)*100)}%`});}const unpaid=records.filter(r=>getOutstandingAmount(r)>0);if(unpaid.length>=3)tips.push({emoji:'💳',text:`${unpaid.length} місяців із боргом. Оплатіть або відмітьте часткову оплату.`});if(prefs.showElectro&&prefs.electroTwoZone&&records.length>0){const last=[...records].sort((a,b)=>new Date(b.month)-new Date(a.month))[0];const n=recordUsage(last,'nPrev','nCur'),d=recordUsage(last,'dPrev','dCur'),tot=n+d;if(tot>0&&n/tot<0.3)tips.push({emoji:'🌙',text:'Спробуйте більше електрики вночі — дешевше.'});}return tips.slice(0,3);}
+function getSmartTips(){const tips=[];if(records.length>=3){const wT=getConsumptionTrend('water');if(wT&&wT>20)tips.push({emoji:'💧',text:`Споживання води зросло на ${wT}%. Звірте показники та період обліку.`});const eT=getConsumptionTrend('electro');if(eT&&eT>20)tips.push({emoji:'⚡',text:`Електрика +${eT}%. Звірте показники та звичне споживання.`});if(eT&&eT<-10)tips.push({emoji:'🎉',text:`Електрика -${Math.abs(eT)}%! Чудова економія!`});}if(records.length>0){const last=[...records].sort((a,b)=>new Date(b.month)-new Date(a.month))[0];const budget=KomunalkaBudget.limit(addressPlan(),last.month);if(budget&&last.total>budget*1.2)tips.push({emoji:'⚠️',text:`Перевищили бюджет на ${Math.round(((last.total-budget)/budget)*100)}%`});}const unpaid=records.filter(r=>getOutstandingAmount(r)>0);if(unpaid.length>=3)tips.push({emoji:'💳',text:`${unpaid.length} місяців із боргом. Оплатіть або відмітьте часткову оплату.`});if(prefs.showElectro&&prefs.electroTwoZone&&records.length>0){const last=[...records].sort((a,b)=>new Date(b.month)-new Date(a.month))[0];const n=recordUsage(last,'nPrev','nCur'),d=recordUsage(last,'dPrev','dCur'),tot=n+d;if(tot>0&&n/tot<0.3)tips.push({emoji:'🌙',text:'Спробуйте більше електрики вночі — дешевше.'});}return tips.slice(0,3);}
 function renderTips(){const container=$('tipsContainer');if(!container)return;const tips=getSmartTips();if(!tips.length){container.classList.add('hidden');return;}container.classList.remove('hidden');const listEl=$('tipsList');if(listEl)listEl.innerHTML=tips.map(t=>`<div class="flex items-start gap-3 bg-slate-50 dark:bg-black/40 p-3 rounded-xl border border-slate-100 dark:border-white/5"><span class="text-lg shrink-0">${t.emoji}</span><p class="text-xs font-medium text-slate-600 dark:text-slate-300">${escapeHtml(t.text)}</p></div>`).join('');}
 
 // =================== YEAR REPORT ===================
@@ -2566,7 +2592,13 @@ function initAppUI(){
   if($('tElectroBase'))   $('tElectroBase').value   =tariffs.electroBase;
   if($('tElectroWinter')) $('tElectroWinter').value =tariffs.electroWinter;
   if($('tGas'))           $('tGas').value           =tariffs.gas;
-  if($('budgetInput'))    $('budgetInput').value    =accountStorage.getItem('k_budget')||'';
+  if($('budgetInput')){
+    const input=$('budgetInput');
+    input.min='0';input.step='0.01';input.max='999999999';input.disabled=!canEditData();
+    input.value=addressPlan().base||'';
+    input.previousElementSibling.textContent='Базовий бюджет цієї адреси · ₴/міс';
+    input.setAttribute('aria-label','Базовий бюджет цієї адреси, гривень на місяць');
+  }
   if($('accountLoginDisplay'))$('accountLoginDisplay').textContent=sessionLogin||'—';
   if($('accountPasswordStatus'))$('accountPasswordStatus').textContent=accountHasPassword?'Змінити пароль':'Створити пароль';
   updateGoogleButton();

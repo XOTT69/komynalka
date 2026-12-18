@@ -38,3 +38,47 @@
   }
   global.KomunalkaMonth=Object.freeze({readings,reminders,nextAction});
 })(globalThis);
+
+/* Default limits are per address. A year stores only exceptions and its goal. */
+(function(global){
+  const key=id=>'address:'+String(id);
+  const amount=n=>Number.isFinite(Number(n))&&Number(n)>0?Math.round(Number(n)*100)/100:0;
+  function read(settings,id){
+    const plan=settings?.budgets?.[key(id)];
+    return {base:amount(plan?.base??settings?.k_budget),years:plan?.years||{}};
+  }
+  function limit(plan,month){
+    return amount(plan.years[month.slice(0,4)]?.months?.[month])||plan.base;
+  }
+  function write(settings,id,base,year,goal,months){
+    const old=read(settings,id);
+    const years=year?{...old.years,[year]:{goal,months}}:old.years;
+    return {...settings,budgets:{...settings.budgets,[key(id)]:{base,years}}};
+  }
+  function summary(plan,year,records,today){
+    const months=Array.from({length:12},(_,i)=>{
+      const month=year+'-'+String(i+1).padStart(2,'0');
+      const entries=records.filter(r=>r.month===month);
+      const total=entries[0]?.total;
+      const valid=entries.length===1&&global.KomunalkaModel.nonnegative(total);
+      const actual=valid&&month<=today?Math.round(Number(total)*100):null;
+      const budget=Math.round(limit(plan,month)*100);
+      return {month,budget,actual,duplicate:entries.length>1,delta:budget&&actual!==null?budget-actual:null};
+    });
+    const tracked=months.filter(m=>m.delta!==null);
+    const sum=(rows,k)=>rows.reduce((s,r)=>s+r[k],0);
+    return {months,planned:sum(months,'budget'),covered:months.filter(m=>m.budget).length,
+      goal:Math.round(amount(plan.years[year]?.goal)*100),count:tracked.length,
+      spent:sum(tracked,'actual'),saved:sum(tracked,'delta')};
+  }
+  function outlook(plan,records,today){
+    const [y,m]=today.split('-').map(Number);
+    const month=m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0');
+    const budget=Math.round(limit(plan,month)*100);
+    const prediction=budget&&global.KomunalkaModel.forecast(records,month);
+    if(!prediction)return null;
+    const expected=Math.round(prediction.predicted*100);
+    return {month,budget,expected,excess:expected-budget};
+  }
+  global.KomunalkaBudget=Object.freeze({read,write,limit,summary,outlook});
+})(globalThis);

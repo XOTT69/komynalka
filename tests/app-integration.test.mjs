@@ -853,3 +853,69 @@ test('family review will not transfer a lower reading over an existing meter',as
    assert.deepEqual(p.errors,[]);
  }finally{p.close();}
 });
+
+test('financial plan persists per address, protects inherited settings and validates annual goals',async()=>{
+ const legacy=legacyAccount(hash);
+ legacy.accountSettings={k_budget:'2300'};
+ legacy.addresses.push({...structuredClone(legacy.addresses[0]),id:'office',name:'Офіс'});
+ const {env}=environment({anna:legacy});
+ const extra=await readFile(new URL('../analytics-workspace.js',import.meta.url),'utf8');
+ const p=await page(env,{},false,'',null,null,extra);
+ try{
+   await p.w.performLogin('anna',password,false);
+   const el=id=>p.w.document.getElementById(id);
+   el('btnTabAnalytics').click();
+   assert.equal(el('planBase').value,'2300');
+   const year=el('planYear').value;
+   el('planBase').value='1800';el('planGoal').value='50000';el('planM11').value='3400';
+   const save=()=>el('planForm').querySelector('button').click();
+   save();assert.match(el('planStatus').textContent,/перевищує/);
+   el('planGoal').value='600';save();
+   assert.equal(el('budgetInput').value,'1800');
+   await p.w.syncToCloud();
+   const settings=JSON.parse(p.storage()['komynalka_account_v1:anna']).local.accountSettings;
+   assert.equal(settings.k_budget,'2300');
+   const saved=settings.budgets['address:home'];
+   assert.equal(saved.years[year].months[year+'-12'],3400);
+   assert.equal(saved.years[year].goal,600);
+   p.w.selectAddress('office');el('btnTabAnalytics').click();
+   assert.equal(el('planBase').value,'2300');
+   assert.equal(el('planM11').value,'');
+   assert.equal(el('planGoal').value,'');
+   assert.deepEqual(p.errors,[]);
+ }finally{p.close();}
+});
+
+test('financial plan retains input on quota failure and never overwrites newer settings',async()=>{
+ const legacy=legacyAccount(hash);
+ legacy.accountSettings={k_budget:'2300'};
+ const {env}=environment({anna:legacy});
+ const extra=await readFile(new URL('../analytics-workspace.js',import.meta.url),'utf8');
+ const p=await page(env,{},false,'',null,null,extra);
+ try{
+   await p.w.performLogin('anna',password,false);
+   const el=id=>p.w.document.getElementById(id);
+   el('btnTabAnalytics').click();
+   const save=()=>el('planForm').querySelector('button').click();
+   el('planBase').value='1400';
+   el('planBase').dispatchEvent(new p.w.Event('input',{bubbles:true}));
+   const set=p.w.Storage.prototype.setItem;
+   p.w.Storage.prototype.setItem=function(key,value){
+     if(key==='komynalka_account_v1:anna')throw Error('quota');
+     return set.call(this,key,value);
+   };
+   try{save();}finally{p.w.Storage.prototype.setItem=set;}
+   assert.match(el('planStatus').textContent,/Не вдалося/);
+   assert.equal(el('planBase').value,'1400');
+   assert.equal(p.w.addressPlan().base,2300);
+   el('budgetInput').value='2500';
+   el('saveSettingsBtn').click();
+   assert.equal(p.w.addressPlan().base,2500);
+   save();
+   assert.match(el('planStatus').textContent,/змінився/);
+   assert.equal(p.w.addressPlan().base,2500);
+   el('cancelPlan').click();
+   assert.equal(el('planBase').value,'2500');
+   assert.deepEqual(p.errors,[]);
+ }finally{p.close();}
+});
