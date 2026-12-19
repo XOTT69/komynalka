@@ -538,6 +538,35 @@ const WORKER_URL = "https://komunproga.mikolenko-anton1.workers.dev";
         }
 
         // =================== ANALYTICS ===================
+        function growthCard(parent,label,value,note){
+            const card=document.createElement('article');
+            for(const [tag,text] of [['span',label],['strong',value],['small',note]]){
+                const node=document.createElement(tag);node.textContent=text;card.append(node);
+            }
+            parent.append(card);
+        }
+        let growthRequest=0;
+        async function growthHealth(){
+            const id=++growthRequest,target=document.getElementById('growthHealth'),owner=adminToken;
+            target.textContent='Завантаження…';
+            try{
+                const data=await adminApi('admin_metrics',{days:7});
+                if(id!==growthRequest||owner!==adminToken)return;
+                if(!Array.isArray(data.rows)||!data.rows.some(r=>r.count>0)){
+                    target.textContent='Поки немає подій за цей період.';return;
+                }
+                const api=data.rows.filter(r=>!r.operation.endsWith('_reminder'));
+                const registrations=api.find(r=>r.operation==='register');
+                target.replaceChildren();
+                growthCard(target,'Успішні реєстрації',registrations?.ok??0,'Спроб · '+(registrations?.count??0));
+                const failed=api.filter(r=>r.failed>0);
+                growthCard(target,'Збої API',failed.reduce((n,r)=>n+r.failed,0),'Операцій зі збоями · '+failed.length);
+                const sync=api.find(r=>r.operation==='sync_write');
+                growthCard(target,'Збої збереження',sync?.failed??0,'Конфліктів · '+(sync?.conflict??0));
+            }catch{
+                if(id===growthRequest&&owner===adminToken)target.textContent='Лічильники тимчасово недоступні.';
+            }
+        }
         function renderAnalytics() {
             // Top users
             const top = indexedAnalytics?.topUsers||[...allUsers].sort((a,b)=>b.records-a.records).slice(0,15);
@@ -549,6 +578,15 @@ const WORKER_URL = "https://komunproga.mikolenko-anton1.workers.dev";
             const activeCount = indexedStats?.activeThisMonth??allUsers.filter(u => u.activeThisMonth).length;
             const withRecords = indexedStats?.withRecords??allUsers.filter(u => u.records > 0).length;
             const total = (indexedStats?.totalUsers??allUsers.length)||1;
+            const growth=document.getElementById('growthAccounts'),count=indexedStats?.totalUsers??allUsers.length;
+            growth.replaceChildren();
+            const percent=(a,b)=>b?Math.round(a*100/b)+'%':'—';
+            growthCard(growth,'Зберегли хоча б один рахунок',percent(withRecords,count),withRecords+' з '+count+' акаунтів');
+            growthCard(growth,'Ще без рахунків',count-withRecords,'Стан на момент оновлення');
+            const c=indexedAnalytics?.continuity;
+            if(c)growthCard(growth,'Облік два місяці поспіль',percent(c.returningUsers,c.prior),c.returningUsers+' з '+c.prior+' · '+c.priorMonth+' → '+c.currentMonth);
+            else growthCard(growth,'Запис за поточний місяць',activeCount,'Повторний облік потребує оновлення сервера');
+            void growthHealth();
             document.getElementById('distributionStats').innerHTML = `
                 <div class="flex justify-between"><span>Google авторизація</span><span class="font-bold">${googleCount} (${Math.round(googleCount / total * 100)}%)</span></div>
                 <div class="flex justify-between"><span>Pro юзери</span><span class="font-bold">${proCount} (${Math.round(proCount / total * 100)}%)</span></div>

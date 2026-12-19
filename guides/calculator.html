@@ -1,0 +1,25 @@
+<!doctype html><html lang="uk"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Калькулятор комунальних послуг — світло, вода й газ | Комуналка</title>
+<meta name="description" content="Розрахуйте онлайн вартість електроенергії за денним і нічним тарифом, води й газу за двома показниками лічильника. Без реєстрації.">
+<link rel="canonical" href="https://mykomunalka.pp.ua/guides/calculator.html">
+<meta property="og:title" content="Скільки коштують світло, вода й газ?">
+<meta property="og:url" content="https://mykomunalka.pp.ua/guides/calculator.html">
+<meta property="og:image" content="https://mykomunalka.pp.ua/guides/share-home.png">
+<meta property="og:description" content="Безкоштовний розрахунок за показниками й вашим тарифом.">
+<link rel="icon" href="../icon-192.png"><link rel="stylesheet" href="../styles/fonts.css"><link rel="stylesheet" href="../styles/launch.css"><script defer src="calculator.js"></script></head>
+<body><div class="wrap"><nav><a class="logo" href="../landing.html"><img src="../icon-192.png" alt="" width="38" height="38">Комуналка</a><a href="../index.html">Увійти ↗</a></nav>
+<main class="calc"><h1>Калькулятор комунальних послуг</h1>
+<p>Виберіть послугу та введіть тариф із квитанції. Розрахунок виконується на пристрої. Дані не зберігаються.</p>
+<div class="actions" id="services" role="group" aria-label="Послуга"><button data-id="power">Світло</button><button data-id="water">Вода</button><button data-id="gas">Газ</button></div>
+<form id="cost" autocomplete="off">
+<h2 id="unit" class="eyebrow"></h2>
+<div class="fields"><label>Попередній показник<input name="before" inputmode="decimal"></label><label>Поточний показник<input name="after" inputmode="decimal"></label><label>Ціна за одиницю, ₴<input name="rate" inputmode="decimal"></label></div>
+<div id="twoZone"><label>Зони лічильника<select name="zones"><option value="1">Одна зона</option><option value="2">День і ніч</option></select></label>
+<div id="night" hidden><p>Вгорі вкажіть денні дані, нижче — нічні. Введіть окрему ціну за нічну кВт·год.</p>
+<div class="fields"><label>Попередній за ніч<input name="previousNight" inputmode="decimal"></label><label>Поточний за ніч<input name="currentNight" inputmode="decimal"></label><label>Нічна ціна, ₴<input name="rateNight" inputmode="decimal"></label></div></div></div>
+<p><button class="primary" type="submit">Розрахувати</button></p><output id="result" aria-live="polite">Заповніть показники й тариф.</output>
+</form>
+<h3>Як рахуємо</h3><p>Від поточного показника віднімаємо попередній і множимо на ціну за м³ або кВт·год. Для двох зон додаємо суми за день і ніч. Доставка, абонплата, пільги й борги окремо не враховані.</p>
+<a href="two-zone.html">Як читати двозонний лічильник →</a>
+<div class="actions"><a class="primary" href="../index.html#register">Створити акаунт</a><a href="../demo.html">Спробувати демо</a></div></main></div></body></html>

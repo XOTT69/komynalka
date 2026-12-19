@@ -93,3 +93,4 @@ $('dashSavings')?.addEventListener('click',async()=>{
 });
 $('settingsSearch')?.addEventListener('input',()=>import('./settings-search.js').then(m=>m.search()));
 import('./settings-search.js').then(m=>m.appearance()).catch(()=>{});
+if(location.hash==='#register')document.getElementById('authModeRegister')?.click();

@@ -204,6 +204,14 @@
 
             <!-- Tab: Analytics -->
             <div id="tabAnalytics" class="hidden">
+                <section class="growth-panel" aria-labelledby="growthTitle">
+                  <h2 id="growthTitle">Від реєстрації до повторного обліку</h2>
+                  <p>Усі акаунти, незалежно від фільтра списку. Один акаунт із кількома адресами враховано один раз.</p>
+                  <div id="growthAccounts"></div>
+                  <h3>Реєстрації та збої за 7 днів</h3>
+                  <div id="growthHealth" role="status"></div>
+                  <p>Успішні реєстрації за логіном і паролем. Перший вхід через Google сюди не входить. Дані за UTC. Деталі помилок є в розділі «Безпека».</p>
+                </section>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="bg-white p-6 rounded-xl border shadow-sm">
                         <h3 class="font-bold mb-4">🏆 Топ-15 по записах</h3>
@@ -214,7 +222,7 @@
                         <div id="distributionStats" class="space-y-3"></div>
                     </div>
                     <div class="bg-white p-6 rounded-xl border shadow-sm">
-                        <h3 class="font-bold mb-4">📅 Активність по місяцях</h3>
+                        <h3 class="font-bold mb-4">Останній місяць обліку</h3>
                         <div id="monthlyActivity" class="space-y-1"></div>
                     </div>
                     <div class="bg-white p-6 rounded-xl border shadow-sm">

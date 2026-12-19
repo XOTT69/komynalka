@@ -49,3 +49,20 @@ test('Unicode cursor round trips, and explicit restore refreshes summaries even 
  const old=(await(await send({action:'backup-snapshot'})).json()).snapshot;await send({action:'write',expectedRevision:1,value:{...old.account.value,isPro:true}});assert.equal((await(await call({action:'admin_stats',paginated:true})).json()).stats.proUsers,1);
  assert.equal((await send({action:'restore-snapshot',snapshot:old})).status,200);assert.equal((await(await call({action:'admin_stats',paginated:true})).json()).stats.proUsers,0);
 });
+
+test('monthly continuity counts accounts once across homes and spans the whole directory',async()=>{
+ const parts=new Intl.DateTimeFormat('en',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit'}).formatToParts(new Date());
+ const get=t=>parts.find(p=>p.type===t).value;
+ const now=get('year')+'-'+get('month'),prior=new Date(now+'-01T00:00:00Z');
+ prior.setUTCMonth(prior.getUTCMonth()-1);
+ const before=prior.toISOString().slice(0,7);
+ const seed={};
+ for(const [login,months] of [['anna',[before,now]],['bob',[before]],['max',[now]]]){
+   const data=legacyAccount(hash);
+   data.addresses=months.map((month,i)=>({...data.addresses[0],id:String(i),records:[{id:i,month,total:10}]}));
+   seed[login]=data;
+ }
+ const {env}=environment(seed),call=await admin(env);await prepare(call);
+ const result=await(await call({action:'admin_stats',paginated:true,limit:1})).json();
+ assert.deepEqual(result.analytics.continuity,{prior:2,returningUsers:1,priorMonth:before,currentMonth:now});
+});
