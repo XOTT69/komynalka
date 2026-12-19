@@ -123,3 +123,25 @@ test('empty reliability counters do not claim delivery or absence of all errors'
  const ui=setup();ui.window.fetch=async()=>({ok:true,status:200,json:async()=>({success:true,from:'2026-09-28',through:'2026-10-04',checkedAt:'2026-10-04T10:00Z',rows:[]})});
  try{await ui.window.loadServiceMetrics();assert.match(ui.window.document.getElementById('metricsRows').textContent,/Подій за цей період ще немає/);assert.deepEqual([...ui.window.document.querySelectorAll('.reliability-card strong')].map(node=>node.textContent),['0','0','0','0']);}finally{ui.close();}
 });
+
+test('growth report uses global counts, never treats missing counters as zero and reports only API totals',async()=>{
+ const ui=setup(),w=ui.window,d=w.document;
+ try{
+  let online=true;
+  w.fetch=async(_,options)=>{
+   const {action}=JSON.parse(options.body);
+   if(action==='admin_metrics'&&!online)throw Error('offline');
+   const result=action==='admin_stats'?{success:true,mode:'directory',indexReady:true,users:[],total:0,
+    stats:{totalUsers:40,withRecords:30,activeThisMonth:15,averageDevices:1,googleUsers:0,proUsers:0},
+    analytics:{months:[],topUsers:[],suspicious:[],continuity:{prior:20,returningUsers:10,priorMonth:'2026-11',currentMonth:'2026-12'}}}:
+    {success:true,rows:[{operation:'register',ok:4,count:6,failed:1},{operation:'sync_write',count:12,failed:2,conflict:1},{operation:'push_reminder',count:7,failed:7}]};
+   return {ok:true,status:200,json:async()=>result};
+  };
+  await w.loadStats();w.renderAnalytics();await new Promise(r=>setTimeout(r,10));
+  const numbers=id=>Array.from(d.querySelectorAll('#'+id+' strong'),n=>n.textContent);
+  assert.deepEqual(numbers('growthAccounts'),['75%','10','50%']);
+  assert.deepEqual(numbers('growthHealth'),['4','3','2']);
+  online=false;w.renderAnalytics();await new Promise(r=>setTimeout(r,10));
+  assert.match(d.getElementById('growthHealth').textContent,/недоступні/);
+ }finally{ui.close();}
+});

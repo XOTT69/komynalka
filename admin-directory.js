@@ -60,7 +60,12 @@ export async function directoryAction(ctx,body){
   for(const u of users){u.hasGoogle=Boolean(u.hasGoogle);u.isPro=Boolean(u.isPro);u.activeThisMonth=Boolean(u.activeThisMonth);u.lastMonth=u.lastMonth||null;}
   const aggregate=rows(sql.exec('SELECT count(*) AS totalUsers,coalesce(sum(records),0) AS totalRecords,coalesce(sum(isPro),0) AS proUsers,coalesce(sum(hasGoogle),0) AS googleUsers,coalesce(sum(suspicious>0),0) AS suspiciousUsers,coalesce(sum(instr(months,?)>0),0) AS activeThisMonth,coalesce(sum(records>0),0) AS withRecords,coalesce(avg(devices),0) AS averageDevices,coalesce(sum(devices>1),0) AS multiDevice FROM admin_users WHERE deleted=0','|'+currentMonth+'|'))[0];
   aggregate.feedbackNew=rows(sql.exec("SELECT count(*) AS n FROM admin_feedback WHERE status='new'"))[0].n;
-  const analytics={topUsers:rows(sql.exec('SELECT login,records FROM admin_users WHERE deleted=0 ORDER BY records DESC,login LIMIT 15')),suspicious:rows(sql.exec('SELECT login,suspicious FROM admin_users WHERE deleted=0 AND suspicious>0 ORDER BY suspicious DESC,login LIMIT 50')),months:rows(sql.exec("SELECT lastMonth AS month,count(*) AS count FROM admin_users WHERE deleted=0 AND lastMonth<>'' GROUP BY lastMonth ORDER BY lastMonth DESC LIMIT 12"))};
+  // Count each account once, including when multiple homes have the same month.
+  const previous=new Date(currentMonth+'-01T00:00:00Z');
+  previous.setUTCMonth(previous.getUTCMonth()-1);
+  const priorMonth=previous.toISOString().slice(0,7);
+  const continuity=rows(sql.exec('SELECT count(*) AS prior,coalesce(sum(instr(months,?)>0),0) AS returningUsers FROM admin_users WHERE deleted=0 AND instr(months,?)>0','|'+currentMonth+'|','|'+priorMonth+'|'))[0];
+  const analytics={continuity:{...continuity,priorMonth,currentMonth},topUsers:rows(sql.exec('SELECT login,records FROM admin_users WHERE deleted=0 ORDER BY records DESC,login LIMIT 15')),suspicious:rows(sql.exec('SELECT login,suspicious FROM admin_users WHERE deleted=0 AND suspicious>0 ORDER BY suspicious DESC,login LIMIT 50')),months:rows(sql.exec("SELECT lastMonth AS month,count(*) AS count FROM admin_users WHERE deleted=0 AND lastMonth<>'' GROUP BY lastMonth ORDER BY lastMonth DESC LIMIT 12"))};
   const last=users.at(-1);return{success:true,indexReady:true,mode:'directory',users,total,cursor:more?encodeCursor({signature,login:last.login,value:last[field]??''}):null,stats:aggregate,analytics,unrecognizedAccounts:state.unrecognizedAccounts};
  }
  if(action==='directory-feedback'){

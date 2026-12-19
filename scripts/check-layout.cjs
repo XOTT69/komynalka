@@ -212,9 +212,18 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
  await p.setViewportSize({width,height:420});await p.waitForTimeout(150);const short=await p.locator('#bottomNav').boundingBox();assert.ok(Math.abs(short.y+short.height-420)<2);
  }
  if(width===320||width===1440){
-   for(const file of ['landing','demo','admin']){
+   for(const file of ['landing','guides/calculator','demo','admin']){
      await p.goto(new URL('/'+file+'.html',p.url()).href);
      await audit(file);
+     if(file==='guides/calculator'){
+       await p.locator('[name=zones]').selectOption('2');
+       for(const [field,value] of Object.entries({before:'100',after:'120',rate:'4,32',previousNight:'10',currentNight:'20',rateNight:'2.16'})){
+         await p.locator('[name='+field+']').fill(value);
+       }
+       await p.locator('#cost button').click();
+       assert.match(await p.locator('#result').textContent(),/108,00/);
+       await audit('two-zone-calculator');
+     }
      if(file==='admin'){
        const toast=p.locator('#adminToast');
        assert.ok(await toast.isHidden());
@@ -235,9 +244,10 @@ try{for(const [width,theme] of [[320,'light'],[320,'dark'],[390,'light'],[390,'d
    const response=await route.fetch();
    await route.fulfill({response,body:await response.text()+";localStorage.removeItem('k_login');localStorage.removeItem('k_session');"});
  });
- await auth.goto(new URL('/index.html',p.url()).href,{waitUntil:'domcontentloaded'});
+ await auth.goto(new URL('/index.html#register',p.url()).href,{waitUntil:'domcontentloaded'});
  await auth.locator('#splashScreen').waitFor({state:'hidden'});
  await auth.locator('#authLogin').waitFor();
+ await auth.locator('#authPassConfirm').waitFor();
  for(const mode of ['Login','Register']){
    await auth.locator('#authMode'+mode).click();
    await auth.waitForTimeout(300);

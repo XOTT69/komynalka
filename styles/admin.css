@@ -105,3 +105,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #
   .admin-users-table .user-row td:last-child > div { display: flex; flex-wrap: wrap; justify-content: start; }
   .admin-users-table .admin-user-action { min-height: 44px; padding-inline: 10px; }
 }
+
+.growth-panel {padding:clamp(14px,3vw,26px);margin-bottom:18px;border-radius:26px;background:white;border:1px solid #dbe4f2;color:#132443;overflow-wrap:anywhere}
+.growth-panel h2,.growth-panel h3 {font-size:1.12rem;font-weight:750}
+.growth-panel p,.growth-panel small {color:#50627b;line-height:1.5;font-size:.86rem;margin:7px 0}
+.growth-panel>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:10px;margin:14px 0 20px}
+.growth-panel article {display:grid;gap:5px;padding:16px;border-radius:20px;background:#eef3fb;font-weight:600}
+.growth-panel article strong {font-size:1.8rem;color:#2149c1;line-height:1.2}
